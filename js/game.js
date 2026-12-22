@@ -1,0 +1,516 @@
+/* الشرعيات فايتر — الواجهة، التحكم، الصوت، ومقدمة التحريك */
+(function (SH) {
+'use strict';
+const C = SH.C, $ = id => document.getElementById(id), A = window.SHAudio;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحامر', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'قدرت', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي' };
+const cv = $('cv'), R = new SH.Renderer(cv);
+const G = SH.game = { screen: 'title', mode: 'single', picks: [null, null], stage: null, match: null, playing: false, paused: false, intro: null, trainStage: 'primary_religious_institute', diff: localStorage.getItem('shariyat.diff') || 'normal' };
+
+/* ---------- حجم الشاشة ---------- */
+function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); $('app').style.transform = 'scale(' + s + ')'; G.scale = s; }
+addEventListener('resize', fit); fit();
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+
+/* ---------- الشاشات ---------- */
+const SCREENS = ['title', 'select', 'stage', 'vs', 'result', 'pause', 'moves', 'help', 'settings'];
+const stack = [];
+function show(name, push) {
+  if (push) stack.push(G.screen);
+  G.screen = name;
+  SCREENS.forEach(n => { const el = $('s-' + n); if (el) el.hidden = n !== name; });
+  $('hud').hidden = !(G.playing && (name === 'fight' || name === 'pause'));
+  if (name === 'pause') $('hud').hidden = false;
+}
+function back() { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); }
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { A.play('back'); goBack(); }));
+function goBack() {
+  if (G.screen === 'select') { if (sel.step === 1) { sel.step = 0; G.picks[0] = null; renderSel(); return; } show('title'); titleMenu('tMode'); stack.length = 0; return; }
+  if (G.screen === 'stage') { show('select'); sel.step = 1; G.picks[1] = null; renderSel(); return; }
+  if (G.screen === 'settings' || G.screen === 'moves' || G.screen === 'help') { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); if (p === 'pause') $('hud').hidden = false; return; }
+}
+function titleMenu(id) { ['tMenu', 'tMode'].forEach(n => $(n).hidden = n !== id); }
+
+/* ---------- التحميل ---------- */
+function loadProg(done, total) { $('loadFill').style.width = (done / total * 100) + '%'; $('loadTxt').textContent = 'جاري التحميل… ' + Math.round(done / total * 100) + '%'; }
+const idle = id => [SH.sheetPath(id + '_idle')];
+const INTRO_IDS = ['03', '02', '06', '10'], INTRO_SHEETS = ['idle', 'punch', 'kick', 'low_punch', 'walk_forward', 'walk_backward', 'defeat', 'victory', 'jump', 'crouch', 'combo', 'combo_fx', 'super', 'super_fx'];
+async function boot() {
+  // المقدمة تحتاج بس الأربع شخصيات وبعض صحائفهم؛ الباقي يتحمل بالخلفية عشان يبدأ الضغط فوراً
+  const introAssets = [].concat(...INTRO_IDS.map(id => INTRO_SHEETS.map(n => id + '_' + n).filter(k => window.SH_BB[k]).map(SH.sheetPath)), SH.COMMON, [SH.stageImg('primary_religious_institute').src]);
+  await SH.preload(introAssets, loadProg);
+  $('loadBox').hidden = true; $('pressAny').hidden = false;
+  G.ready = true; G.screen = 'title';
+  startAttract();
+  const faces = SH.CHARS.map(c => SH.face(c.id)), idles = SH.CHARS.map(c => SH.sheetPath(c.id + '_idle'));
+  SH.preload(faces.concat(idles));
+  const q = new URLSearchParams(location.search);
+  if (q.get('fight')) { const [a, b] = q.get('fight').split(','); G.mode = q.get('mode') || 'training'; G.picks = [a, b || '02']; G.stage = (SH.STAGES.some(s => s.id === q.get('stage')) ? q.get('stage') : '') || 'primary_religious_institute'; startMatch(); }
+  else if (G.pendingStart) { G.pendingStart = false; startIntro(); }
+}
+
+/* ---------- الصوت ---------- */
+function ui(n) { A.play(n); }
+const VO = id => SH.byId[id];
+function voice(slot, id, kind) { const c = VO(id); if (c) A.voice(slot, c.voice, kind, c.pitch); }
+function handleEvents(m, quiet) {
+  const evs = m.ev; m.ev = [];
+  for (const e of evs) {
+    switch (e.n) {
+      case 'round': if (!quiet) { banner(e.last ? 'الجولة الأخيرة' : 'الجولة ' + e.num, 'ROUND ' + e.num); ui(e.last ? 'final_round' : 'round' + Math.min(5, m.round)); } break;
+      case 'fight': if (!quiet) { banner('قاتل!', 'FIGHT'); ui('fight'); } break;
+      case 'swing':
+        if (e.name === 'basic') { A.play('swing'); if (Math.random() < 0.45) voice(e.slot, e.id, 'atk'); }
+        else { A.play('swing'); voice(e.slot, e.id, e.name === 'super' ? 'big' : 'atk'); }
+        break;
+      case 'whiff': A.play('whiff'); break;
+      case 'hit': A.play(e.sfx || 'light'); if (e.heavy) voice(e.slot, m.f[e.slot].id, 'hurt'); break;
+      case 'block': A.play('block'); break;
+      case 'thud': A.play('thud'); break;
+      case 'jump': A.play('jump'); break;
+      case 'land': A.play('land'); break;
+      case 'dash': A.play('whiff'); break;
+      case 'sfx': A.play(e.s); break;
+      case 'shout': speak(e.text); break;
+      case 'noenergy': A.play('noenergy'); break;
+      case 'super': A.play('super'); superBanner(m, e); break;
+      case 'hits': { const el = $('hits' + (e.slot + 1)); el.textContent = e.cnt + ' ضربات متتالية!'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); if (e.cnt === 3) A.play('combo_v'); break; }
+      case 'ko':
+        if (quiet) break;
+        banner(e.time ? 'انتهى الوقت' : 'K.O.', e.time ? 'TIME' : ''); ui(e.time ? 'time' : 'ko');
+        { const l = m.f.find(f => f.hp <= 0); if (l) voice(l.slot, l.id, 'die'); }
+        flash();
+        break;
+      case 'over': if (!quiet) setTimeout(() => { if (G.match === m) showResult(e.winner); }, 1800); break;
+    }
+  }
+}
+let bTimer = 0;
+function speak(text) {   // صيحة الحركة بصوت رجّال غليظ (صوت المتصفح العربي إن وُجد)
+  if (A.muted || !window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ar-SA'; const v = speechSynthesis.getVoices().find(v => /^ar/i.test(v.lang)); if (v) u.voice = v; u.pitch = 0.2; u.rate = 0.8; u.volume = 1; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+function banner(txt, small) { const b = $('banner'); b.innerHTML = (small ? '<small>' + small + '</small>' : '') + txt; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+function flash() { const f = $('flashOv'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+function superBanner(m, e) {
+  const c = SH.byId[m.f[e.slot].id], b = $('superBanner'); b.querySelector('small').textContent = c.ar + ' — سوبر'; b.querySelector('b').textContent = e.name; b.style.setProperty('--c', c.acc);
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); flash();
+}
+
+/* ---------- التحكم ---------- */
+const KEYMAP = {
+  single: [{ left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], k: ['KeyZ', 'KeyJ'], k2: ['KeyX', 'KeyK'], l: ['KeyA', 'KeyL'], s: ['KeyS', 'KeyI'] }],
+  duo: [{ left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], k: ['KeyF'], k2: ['KeyG'], l: ['KeyH'], s: ['KeyT'] },
+        { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], k: ['KeyJ'], k2: ['KeyK'], l: ['KeyL'], s: ['KeyI'] }]
+};
+const keys = new Set();
+const pads = [{ h: {}, e: {} }, { h: {}, e: {} }];
+const pend = [{}, {}];     // ضغطات تنتظر الخطوة القادمة (للأزرار بس تتنظف بعد ما تنقرأ)
+const touchHeld = { left: 0, right: 0, up: 0, down: 0, lean: 0, l: 0, k: 0, s: 0 };
+function heldOf(slot) {
+  const map = (KEYMAP[G.mode === 'duo' ? 'duo' : 'single'])[slot] || KEYMAP.single[0];
+  const h = {}; const any = list => list.some(k => keys.has(k));
+  h.left = any(map.left) ? 1 : 0; h.right = any(map.right) ? 1 : 0; h.up = any(map.up) ? 1 : 0; h.down = any(map.down) ? 1 : 0;
+  h.l = any(map.l) ? 1 : 0; h.k = (any(map.k) || any(map.k2)) ? 1 : 0; h.s = any(map.s) ? 1 : 0;
+  const pad = pads[slot]; if (pad && pad.h) { for (const k of ['left', 'right', 'up', 'down', 'l', 'k', 's']) if (pad.h[k]) h[k] = 1; h.lean = pad.h.lean || 0; h.analog = pad.h.analog; }
+  if (slot === 0 && isTouch) { for (const k of ['left', 'right', 'up', 'down', 'l', 'k', 's']) if (touchHeld[k]) h[k] = 1; if (touchHeld.lean) { h.lean = touchHeld.lean; h.analog = 1; } }
+  return h;
+}
+const prevHeld = [{}, {}];
+function readInput(slot) {
+  const h = heldOf(slot), p = prevHeld[slot], pe = pend[slot];
+  const inp = { left: h.left, right: h.right, up: h.up, down: h.down, lean: h.lean || 0, analog: h.analog || 0, pl: 0, pk: 0, ps: 0, pup: 0, pleft: 0, pright: 0, run: 0 };
+  inp.pl = (h.l && !p.l) || pe.l ? 1 : 0; inp.pk = (h.k && !p.k) || pe.k ? 1 : 0; inp.ps = (h.s && !p.s) || pe.s ? 1 : 0;
+  inp.pup = (h.up && !p.up) || pe.up ? 1 : 0; inp.pleft = (h.left && !p.left) ? 1 : 0; inp.pright = (h.right && !p.right) ? 1 : 0;
+  prevHeld[slot] = h; pend[slot] = {};
+  return inp;
+}
+function pollPads() {
+  const gps = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+  pads.forEach((pd, i) => {
+    const g = gps[i]; pd.h = {}; if (!g) return;
+    const b = n => g.buttons[n] && g.buttons[n].pressed, ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+    const h = {};
+    h.left = b(14) || ax < -0.4; h.right = b(15) || ax > 0.4; h.up = b(12) || ay < -0.6; h.down = b(13) || ay > 0.6;
+    h.k = b(0) || b(1); h.l = b(2); h.s = b(3);
+    if (Math.abs(ax) > 0.15 && !b(14) && !b(15)) { h.lean = Math.sign(ax); h.analog = 1; }
+    pd.h = h;
+    if (b(9) && !pd.start) { pd.start = true; if (G.playing) togglePause(); } if (!b(9)) pd.start = false;
+  });
+}
+addEventListener('keydown', e => {
+  if (e.repeat) { if (G.playing) e.preventDefault(); return; }
+  keys.add(e.code);
+  if (G.screen === 'title' && !G.intro && G.ready && !$('pressAny').hidden) { startIntro(); return; }
+  if (G.screen === 'title' && !G.ready) { G.pendingStart = true; return; }
+  if (G.intro) { skipIntro(); return; }
+  if (G.screen === 'select') { selKey(e); }
+  else if (G.screen === 'stage') { stageKey(e); }
+  else if (G.playing) {
+    if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+    if (e.code === 'KeyR' && G.mode === 'training') resetTraining();
+  } else if (e.code === 'Escape') { if (G.screen === 'pause') togglePause(); else if (G.screen !== 'title') { A.play('back'); goBack(); } }
+  if (e.code === 'KeyF' && !G.playing && G.screen !== 'select') { }
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+// الضغطات القصيرة بين خطوتين
+(function () {
+  const wrap = e => { if (!G.playing) return; for (let s = 0; s < 2; s++) { const map = (KEYMAP[G.mode === 'duo' ? 'duo' : 'single'])[s]; if (!map) continue; if (map.l.includes(e.code)) pend[s].l = 1; if (map.k.includes(e.code) || map.k2.includes(e.code)) pend[s].k = 1; if (map.s.includes(e.code)) pend[s].s = 1; if (map.up.includes(e.code)) pend[s].up = 1; } };
+  addEventListener('keydown', wrap);
+})();
+document.addEventListener('pointerdown', () => { if (A) A.unlock(); });
+document.addEventListener('pointerdown', e => {
+  if (G.screen === 'title' && G.ready && !$('pressAny').hidden && !G.intro && !(e.target.closest && e.target.closest('button'))) startIntro();
+  else if (G.screen === 'title' && !G.ready) G.pendingStart = true;
+  else if (G.intro) skipIntro();
+});
+
+/* ---------- لمس ---------- */
+(function () {
+  if (!isTouch) return;
+  const st = $('stick'), knob = st.querySelector('i'); let sid = null;
+  function mv(e) {
+    const r = st.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+    let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    knob.style.transform = 'translate(' + dx * R * 0.6 + 'px,' + dy * R * 0.6 + 'px)';
+    touchHeld.left = dx < -0.3 ? 1 : 0; touchHeld.right = dx > 0.3 ? 1 : 0; touchHeld.up = dy < -0.5 ? 1 : 0; touchHeld.down = dy > 0.5 ? 1 : 0;
+    touchHeld.lean = Math.abs(dx) > 0.2 ? Math.sign(dx) : 0;
+  }
+  st.addEventListener('pointerdown', e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); e.preventDefault(); });
+  st.addEventListener('pointermove', e => { if (e.pointerId === sid) mv(e); });
+  const up = e => { if (e.pointerId === sid) { sid = null; knob.style.transform = ''; touchHeld.left = touchHeld.right = touchHeld.up = touchHeld.down = touchHeld.lean = 0; } };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  document.querySelectorAll('#tbtns button').forEach(b => {
+    const k = b.dataset.k === 'k2' ? 'k' : b.dataset.k;
+    b.addEventListener('pointerdown', e => { b.classList.add('down'); touchHeld[k] = 1; pend[0][k] = 1; e.preventDefault(); });
+    const off = () => { b.classList.remove('down'); touchHeld[k] = 0; };
+    b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  });
+})();
+
+/* ---------- القوائم الرئيسية ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; if (A) A.unlock();
+  const act = b.dataset.act; A.play('select');
+  switch (act) {
+    case 'new': titleMenu('tMode'); break;
+    case 'tback': titleMenu('tMenu'); break;
+    case 'single': case 'duo': G.mode = act; startSelect(); break;
+    case 'training': G.mode = 'training'; startSelect(); break;
+    case 'help': buildHelp(); show('help', true); break;
+    case 'settings': buildSettings(); show('settings', true); break;
+    case 'full': fullscreen(); break;
+    case 'resume': togglePause(); break;
+    case 'restart': restartMatch(); break;
+    case 'moves': buildMoves(); show('moves', true); break;
+    case 'quit': quitToMenu(); break;
+  }
+});
+function fullscreen() { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
+
+/* ---------- اختيار المقاتل ---------- */
+const sel = { step: 0, cur: 0 }, N_TILES = 18;
+function movesText(id) { const sp = SH.SPEC[id]; return '<b>كومبو (□ ثم ✕):</b> ' + sp.combo.name + (sp.combo2 ? '<br><b>كومبو ثاني (✕ ثم □):</b> ' + sp.combo2.name : '') + '<br><b>سوبر (△):</b> ' + sp.super.name; }
+function startSelect() {
+  G.picks = [null, null]; sel.step = 0; sel.cur = 0; A.music('select');
+  const g = $('charGrid'); g.innerHTML = '';
+  SH.CHARS.forEach((c, i) => { const t = document.createElement('button'); t.className = 'tile'; t.dataset.i = i; t.innerHTML = '<img src="' + SH.face(c.id) + '" alt=""><span>' + SHORT[c.id] + '</span>'; g.appendChild(t); });
+  const r = document.createElement('button'); r.className = 'tile rnd'; r.dataset.i = 17; r.textContent = '؟'; g.appendChild(r);
+  g.querySelectorAll('.tile').forEach(t => {
+    t.addEventListener('mouseenter', () => { if (!isTouch) { sel.cur = +t.dataset.i; renderSel(); } });
+    t.addEventListener('click', () => { const i = +t.dataset.i; if (!isTouch || sel.cur === i) { sel.cur = i; confirmSel(); } else { sel.cur = i; renderSel(); A.play('move'); } });
+  });
+  show('select', false); stack.length = 0; stack.push('title'); renderSel();
+}
+const pv = { L: { id: null, t: 0 }, R: { id: null, t: 0 } };
+function renderSel() {
+  const duo = G.mode === 'duo', tr = G.mode === 'training';
+  $('selTitle').textContent = sel.step === 0 ? (duo ? 'اللاعب الأول: اختر مقاتلك' : 'اختر مقاتلك') : (duo ? 'اللاعب الثاني: اختر مقاتلك' : tr ? 'اختر الخصم' : 'اختر خصمك');
+  $('charGrid').querySelectorAll('.tile').forEach(t => { const i = +t.dataset.i; t.classList.toggle('cur', i === sel.cur); t.classList.toggle('p1', G.picks[0] === (SH.CHARS[i] && SH.CHARS[i].id)); });
+  const hov = sel.cur < 17 ? SH.CHARS[sel.cur].id : null;
+  const setSide = (side, id, who, isRand) => {
+    const el = $(side === 'L' ? 'prevL' : 'prevR'); pv[side].id = id;
+    const c = id && SH.byId[id]; el.querySelector('.bust').classList.toggle('rand', !c);
+    el.querySelector('.nm').textContent = c ? c.ar : (isRand ? 'عشوائي' : '—'); el.querySelector('.en').textContent = c ? c.en : '';
+    el.querySelector('.mv').innerHTML = c ? movesText(c.id) : (isRand ? 'يختار لك مقاتل عشوائي' : '&nbsp;');
+    el.querySelector('.who').textContent = who;
+  };
+  const p2label = duo ? 'P2' : 'CPU';
+  if (sel.step === 0) { setSide('L', hov, 'P1', sel.cur === 17); setSide('R', null, p2label, false); }
+  else { setSide('L', G.picks[0], 'P1', false); setSide('R', hov, p2label, sel.cur === 17); }
+  $('selGo').textContent = 'اختيار';
+}
+function selKey(e) {
+  const c = e.code; let i = sel.cur;
+  if (['ArrowRight', 'KeyD'].includes(c)) i = (i + 1) % N_TILES; else if (['ArrowLeft', 'KeyA'].includes(c)) i = (i + N_TILES - 1) % N_TILES;
+  else if (['ArrowDown', 'KeyS'].includes(c)) i = (i + 6) % N_TILES; else if (['ArrowUp', 'KeyW'].includes(c)) i = (i + N_TILES - 6) % N_TILES;
+  else if (['Enter', 'Space', 'KeyJ', 'KeyZ', 'KeyL', 'KeyF', 'KeyH'].includes(c)) { confirmSel(); return; }
+  else if (c === 'Escape' || c === 'Backspace') { A.play('back'); goBack(); return; }
+  else return;
+  sel.cur = i; A.play('move'); renderSel();
+}
+$('selGo').addEventListener('click', () => confirmSel());
+function confirmSel() {
+  A.play('select');
+  const id = sel.cur < 17 ? SH.CHARS[sel.cur].id : SH.CHARS[Math.floor(Math.random() * 17)].id;
+  if (sel.step === 0) { G.picks[0] = id; sel.step = 1; sel.cur = Math.min(sel.cur, 16); renderSel(); return; }
+  G.picks[1] = id; startStageSelect();
+}
+$('s-select').addEventListener('click', () => {});
+
+/* ---------- اختيار الساحة ---------- */
+const stg = { cur: 0 };
+function startStageSelect() {
+  if (SH.STAGES.length === 1) { G.stage = SH.STAGES[0].id; startVS(); return; }     // ساحة وحدة: ما نحتاج شاشة اختيار
+  const g = $('stageGrid'); g.innerHTML = '';
+  SH.STAGES.forEach((s, i) => { const t = document.createElement('button'); t.className = 'stile'; t.dataset.i = i; t.innerHTML = '<img src="img/stages/' + s.id + '_thumb.webp" alt=""><span>' + s.ar + '</span>'; g.appendChild(t); });
+  const r = document.createElement('button'); r.className = 'stile rnd'; r.dataset.i = SH.STAGES.length; r.textContent = '؟'; g.appendChild(r);
+  g.querySelectorAll('.stile').forEach(t => { t.addEventListener('mouseenter', () => { if (!isTouch) { stg.cur = +t.dataset.i; markStage(); } }); t.addEventListener('click', () => { stg.cur = +t.dataset.i; confirmStage(); }); });
+  stg.cur = 0; markStage(); show('stage');
+}
+function markStage() { $('stageGrid').querySelectorAll('.stile').forEach(t => t.classList.toggle('cur', +t.dataset.i === stg.cur)); }
+function stageKey(e) {
+  const n = SH.STAGES.length + 1, c = e.code; let i = stg.cur;
+  if (c === 'ArrowRight' || c === 'KeyD') i = (i + n - 1) % n; else if (c === 'ArrowLeft' || c === 'KeyA') i = (i + 1) % n;
+  else if (c === 'ArrowDown' || c === 'KeyS') i = (i + 5) % n; else if (c === 'ArrowUp' || c === 'KeyW') i = (i + n - 5) % n;
+  else if (['Enter', 'Space', 'KeyJ', 'KeyZ', 'KeyL', 'KeyF', 'KeyH'].includes(c)) { confirmStage(); return; }
+  else if (c === 'Escape' || c === 'Backspace') { A.play('back'); goBack(); return; } else return;
+  stg.cur = i; A.play('move'); markStage();
+}
+function confirmStage() { A.play('select'); G.stage = stg.cur < SH.STAGES.length ? SH.STAGES[stg.cur].id : SH.STAGES[Math.floor(Math.random() * SH.STAGES.length)].id; startVS(); }
+
+/* ---------- VS ---------- */
+async function startVS() {
+  const [a, b] = G.picks.map(id => SH.byId[id]); show('vs'); A.music(null); A.play('vs');
+  const sides = document.querySelectorAll('.vside');
+  [[sides[0], a], [sides[1], b]].forEach(([el, c]) => { el.querySelector('b').textContent = c.ar; el.querySelector('i').textContent = c.en; });
+  pv.L.id = a.id; pv.R.id = b.id; pv.vs = true;
+  $('vsStage').textContent = SH.STAGES.find(s => s.id === G.stage).ar; $('vsLoad').textContent = 'جاري التحميل…';
+  const paths = SH.pathsFor(a.id).concat(SH.pathsFor(b.id), SH.COMMON, [SH.stageImg(G.stage).src]);
+  const t0 = performance.now();
+  await SH.preload(paths, (d, t) => { $('vsLoad').textContent = 'جاري التحميل… ' + Math.round(d / t * 100) + '%'; });
+  const wait = Math.max(0, 2600 - (performance.now() - t0)); await new Promise(r => setTimeout(r, wait));
+  pv.vs = false; startMatch();
+}
+
+/* ---------- المباراة ---------- */
+const musicPool = ['round1', 'round1b', 'round1c', 'round1d', 'round2', 'round2b', 'round2c', 'round2d', 'round3', 'round3b', 'round3c'];
+function startMatch() {
+  const mode = G.mode, tr = mode === 'training';
+  G.intro = null; stack.length = 0;
+  const m = new SH.Match({ p1: { id: G.picks[0], human: true }, p2: { id: G.picks[1], human: mode === 'duo' }, stage: G.stage, training: tr, difficulty: G.diff });
+  m.stage = G.stage; G.match = m; G.playing = true; G.paused = false;
+  const [c1, c2] = G.picks.map(id => SH.byId[id]);
+  $('face1').src = SH.face(c1.id); $('face2').src = SH.face(c2.id); $('name1').textContent = c1.ar; $('name2').textContent = c2.ar;
+  $('tag1').textContent = 'P1'; $('tag2').textContent = mode === 'duo' ? 'P2' : 'CPU';
+  $('trainInfo').hidden = !tr; $('timer').hidden = tr; $('hud').hidden = false;
+  $('touch').hidden = !isTouch;
+  updatePips(m); show('fight');
+  $('banner').classList.remove('show'); $('superBanner').classList.remove('show');
+  A.music(tr ? 'select' : musicPool[Math.floor(Math.random() * musicPool.length)]);
+  prevHeld[0] = {}; prevHeld[1] = {};
+}
+function restartMatch() { togglePause(true); startMatch(); }
+function quitToMenu() {
+  G.playing = false; G.match = null; G.paused = false; G.intro = null; stack.length = 0; $('touch').hidden = true;
+  ['banner', 'superBanner', 'flashOv'].forEach(n => { const el = $(n); if (el) el.classList.remove('show'); });
+  prevHeld[0] = {}; prevHeld[1] = {};
+  show('title'); A.music('title'); startAttract(); enterTitlePage();
+}
+$('pauseBtn').addEventListener('click', e => { e.currentTarget.blur(); A.unlock(); A.play('select'); togglePause(); });
+function resetTraining() { const m = G.match; if (!m) return; m.f[0].reset(480, 1); m.f[1].reset(1184, -1); m.proj.length = 0; m.ents.length = 0; m.f.forEach(f => f.energy = 100); }
+function togglePause(force) {
+  if (!G.playing) return; const to = force === true ? false : !G.paused; G.paused = to;
+  if (to) { show('pause'); $('hud').hidden = false; } else { show('fight'); $('hud').hidden = false; }
+}
+function updatePips(m) { for (let s = 0; s < 2; s++) { const el = $('pips' + (s + 1)); el.innerHTML = ''; for (let i = 0; i < m.winsNeeded; i++) { const d = document.createElement('i'); if (i < m.score[s]) d.className = 'on'; el.appendChild(d); } } }
+let lastScore = '';
+function updateHud(m) {
+  const tr = G.mode === 'training';
+  for (let s = 0; s < 2; s++) {
+    const f = m.f[s], n = s + 1;
+    $('hp' + n).style.width = f.hp + '%'; $('hpghost' + n).style.width = f.hp + '%'; $('hp' + n).parentNode.classList.toggle('low', f.hp < 28);
+    const en = $('en' + n); en.style.width = f.energy + '%'; en.parentNode.classList.toggle('full', f.energy >= C.SUPER_COST);
+  }
+  if (!tr) $('timer').textContent = Math.max(0, Math.ceil(m.timer));
+  const sc = m.score.join(','); if (sc !== lastScore) { lastScore = sc; updatePips(m); }
+}
+function showResult(w) {
+  G.playing = false; G.resWinner = w; $('touch').hidden = true;
+  const c = SH.byId[G.picks[w]]; show('result');
+  const single = G.mode === 'single', human = w === 0;
+  $('resTag').textContent = G.mode === 'duo' ? 'فاز اللاعب ' + (w + 1) : (human ? 'مبروك! فزت' : 'خسرت المباراة');
+  $('resName').textContent = c.ar; $('resSub').textContent = SH.CHARS.length ? SH.byId[G.picks[w]].en : '';
+  const menu = $('resMenu'); menu.innerHTML = '<button data-r="again">إعادة المباراة</button><button data-r="chars">اختيار مقاتلين</button><button data-r="menu">القائمة الرئيسية</button>';
+  menu.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { A.play('select'); const r = b.dataset.r; if (r === 'again') startMatch(); else if (r === 'chars') { startSelect(); } else quitToMenu(); }));
+  A.music('result'); A.play(human || G.mode === 'duo' ? 'you_win' : 'you_lose');
+  pv.res = { id: c.id, t: 0 };
+}
+
+/* ---------- المقدمة (تحريك على غرار لعبة المجلس: مقاتلان يتضاربان ثم الشعار) ---------- */
+function mkPair(a, b, xa, xb, hpB) {
+  const m = new SH.Match({ p1: { id: a, human: true }, p2: { id: b, human: true }, stage: 'primary_religious_institute', training: true, noAI: true, noRevive: true });
+  m.stage = 'primary_religious_institute'; m.ev.length = 0; m.f[0].energy = 100; m.f[1].hp = hpB; m.cam = 192;
+  m.f[0].x = xa; m.f[1].x = xb; return m;
+}
+const mkAttract = () => mkPair('03', '02', 400, 660, 26);          // الحامر ضد عامر
+const mkAttract2 = () => mkPair('06', '10', 960, 1220, 20);        // إبليس ضد عدنان
+/* مقدمة: أربع مقاتلين يتضاربون فوراً (مبارزتين جنب بعض) ثم الشعار */
+const SCRIPT = [
+  { t: 0.0, p: 0, hold: 'right', d: 0.35 }, { t: 0.0, p: 1, hold: 'left', d: 0.3 },
+  { t: 0.5, p: 0, press: 'pl' }, { t: 0.8, p: 1, press: 'pk' }, { t: 1.1, p: 0, press: 'pk' }, { t: 1.45, p: 1, press: 'pl' },
+  { t: 1.8, p: 0, press: 'pl' }, { t: 2.0, p: 0, press: 'pk' }, { t: 2.3, p: 0, press: 'pk' }
+];
+const SCRIPT2 = [
+  { t: 0.0, p: 0, hold: 'right', d: 0.35 }, { t: 0.0, p: 1, hold: 'left', d: 0.3 },
+  { t: 0.4, p: 0, press: 'pl' }, { t: 0.65, p: 1, press: 'pk' }, { t: 0.95, p: 0, press: 'pk' }, { t: 1.25, p: 1, press: 'pl' },
+  { t: 1.6, p: 0, press: 'pl' }, { t: 1.78, p: 0, press: 'pk' }
+];
+function startAttract() { G.attract = mkAttract(); G.attract2 = mkAttract2(); G.attract.endShown = false; }
+/* صفحة العنوان: المقاتلان متقابلان على خلفية بيضاء بخطوط سوداء وحمراء */
+function mkBurst() { const m = mkPair('03', '06', 528, 1136, 100); m.f[1].hp = 100; m.f[0].face = 1; m.f[1].face = -1; return m; }
+function enterTitlePage() { G.burst = mkBurst(); $('s-title').classList.add('burst'); showLogo(); titleMenu('tMenu'); }
+function startIntro() {
+  A.unlock(); A.music('title'); $('pressAny').hidden = true;
+  G.attract = mkAttract(); G.attract2 = mkAttract2(); G.burst = null; $('s-title').classList.remove('burst');
+  G.intro = { t: 0, phase: 'brawl', fired: new Set(), fired2: new Set(), flash: 1, lines: 1, klines: 0, ring: 0, koT: null, wipe: null, slow: 0, zoom: 1.28, koB: false, koA: false, swapped: false };
+  [G.attract, G.attract2].forEach(m => m.shake = 18);
+  A.play('super');
+  $('logoBig').hidden = true; $('tMenu').hidden = true;
+}
+function skipIntro() { if (!G.intro) return; finishIntro(); }
+function finishIntro() {
+  if (!G.intro) return; G.intro = null;
+  enterTitlePage(); A.play('select');
+}
+function showLogo() { const l = $('logoBig'); l.hidden = false; l.style.animation = 'none'; void l.offsetWidth; l.style.animation = ''; $('pressAny').hidden = true; }
+function scriptInput(script, I, fired) {
+  const inp = [Object.assign({}, SH.IN0), Object.assign({}, SH.IN0)];
+  script.forEach((s, i) => {
+    if (s.hold && I.t >= s.t && I.t < s.t + s.d) inp[s.p][s.hold] = 1;
+    if (s.press && I.t >= s.t && !fired.has(i)) { fired.add(i); inp[s.p][s.press] = 1; }
+  });
+  return inp;
+}
+function stepIntro(rdt) {
+  const I = G.intro, m = G.attract, m2 = G.attract2; if (!I) return;
+  I.flash = Math.max(0, I.flash - rdt * 2.4); I.lines = Math.max(0, I.lines - rdt * 1.5); I.klines = Math.max(0, I.klines - rdt * 1.8);
+  if (I.ring != null && I.ring < 1) I.ring += rdt * 1.3;
+  I.zoom += (1 - I.zoom) * Math.min(1, rdt * 5);
+  if (I.phase === 'brawl') {
+    const dt = I.slow > 0 ? rdt * 0.3 : rdt; I.slow = Math.max(0, I.slow - rdt); I.t += dt;
+    m.step(dt, scriptInput(SCRIPT, I, I.fired)); handleEvents(m, true);
+    m2.step(dt, scriptInput(SCRIPT2, I, I.fired2)); handleEvents(m2, true);
+    m.cam = m2.cam = 192;
+    if (!I.koB && m2.f[1].hp <= 0) { I.koB = true; I.flash = 0.7; I.klines = 0.8; m2.shake = 16; m2.hitstop = 0.1; A.play('thud'); }
+    if (!I.koA && m.f[1].hp <= 0) {          // الضربة القاضية الكبيرة
+      I.koA = true; I.flash = 1; I.klines = 1; I.koT = 0; I.slow = 0.9; I.zoom = 1.18; m.shake = 26; m.hitstop = 0.12; A.play('ko');
+    }
+    if (I.koT != null) { I.koT += rdt; if (I.koT > 1.9) { I.phase = 'wipe'; I.wipe = 0.001; A.play('whiff'); } }
+    if (I.t > 7.5 && I.phase === 'brawl') { I.phase = 'wipe'; I.wipe = 0.001; }
+  } else if (I.phase === 'wipe') {
+    I.wipe += rdt / 0.55;
+    if (I.wipe >= 1 && !I.swapped) { I.swapped = true; enterTitlePage(); A.play('select'); I.flash = 0.5; }
+    if (I.wipe >= 2) G.intro = null;
+  }
+}
+
+/* ---------- المساعدة والإعدادات ---------- */
+function buildHelp() {
+  $('helpBody').innerHTML = `
+  <h3>التحكم</h3>
+  <table><tr><th></th><th>لاعب واحد</th><th>لاعب 1 (ثنائي)</th><th>لاعب 2</th></tr>
+  <tr><td>حركة</td><td>← → ↓</td><td>A D S</td><td>الأسهم</td></tr>
+  <tr><td>نط</td><td>↑</td><td>W</td><td>↑</td></tr>
+  <tr><td>رفسة (✕ ○)</td><td>Z X أو J K</td><td>F G</td><td>J K</td></tr>
+  <tr><td>بوكس □</td><td>A أو L</td><td>H</td><td>L</td></tr>
+  <tr><td>سوبر △</td><td>S أو I</td><td>T</td><td>I</td></tr></table>
+  <ul>
+    <li><b>نقرتين للأمام = ركض</b>، <b>نقرتين للخلف = نطّة ورا</b>.</li>
+    <li><b>لتحت</b> انحناء ودفاع. الرجوع للخلف وقت الهجوم = دفاع واقف.</li>
+    <li><b>تحت + □</b> بوكس قوي أرضي، <b>تحت + ✕/○</b> ضربة أرضية سريعة.</li>
+    <li><b>الكومبو</b>: □ وبعدها ✕. <b>السوبر △</b> يحتاج طاقة 75%.</li>
+    <li>كل ما ضغطت البوكس والرفسة أسرع صارت الضربات أسرع (لين مرتين ونص).</li>
+    <li>5 ضربات عادية متتالية تطيّح الخصم. الضربة المصدودة ما تطيّح. الجولة 99 ثانية وأفضل من 3.</li>
+    <li><b>رشيد</b> عنده كومبو ثاني «فزعنا النائم»: ✕ وبعدها □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه (يفشل لو الخصم بعيد أو في الهواء).</li>
+    <li>ضربة هوائية: اقفز واضغط بوكس أو رفسة وأنت فوق (مرة وحدة بالقفزة).</li>
+    <li>Esc أو P إيقاف مؤقت. في التدريب R لإعادة المواقع.</li>
+    <li>يد التحكم: ✕ ○ = رفسة، □ = بوكس، △ = سوبر، Options = إيقاف.</li>
+    <li>الجوال: عصا التحكم يسار والأزرار يمين، والأفضل بالعرض.</li>
+  </ul>`;
+}
+function buildMoves() {
+  const mv = SH.CHARS.map(c => `<div><b>${c.ar}</b> <i>${c.en}</i><br>كومبو: ${SH.SPEC[c.id].combo.name}${SH.SPEC[c.id].combo2 ? '<br>كومبو ثاني: ' + SH.SPEC[c.id].combo2.name : ''}<br>سوبر: ${SH.SPEC[c.id].super.name}</div>`).join('');
+  $('movesBody').innerHTML = '<div class="mvgrid">' + mv + '</div>';
+}
+function buildSettings() {
+  const mute = $('muteBtn'), upd = () => { mute.textContent = A.muted ? 'مطفي 🔇' : 'شغّال 🔊'; };
+  upd(); mute.onclick = () => { A.setMuted(!A.muted); upd(); };
+  [['volMaster', 'master'], ['volMusic', 'music'], ['volHits', 'hits'], ['volUi', 'ui']].forEach(([id, k]) => { const el = $(id); el.value = A.volume(k); el.oninput = () => A.setVolume(k, +el.value); });
+  const d = $('diffBtn'), names = { easy: 'سهل', normal: 'عادي', hard: 'صعب' };
+  const ud = () => { d.textContent = names[G.diff]; }; ud();
+  d.onclick = () => { G.diff = G.diff === 'easy' ? 'normal' : G.diff === 'normal' ? 'hard' : 'easy'; localStorage.setItem('shariyat.diff', G.diff); ud(); };
+}
+
+/* ---------- معاينات الشخصيات (لوحات الاختيار وVS والنتيجة) ---------- */
+function drawPreview(cvs, id, t, face) {
+  const ctx = cvs.getContext('2d'); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.imageSmoothingEnabled = false;
+  const key = id + '_idle', meta = window.SH_BB[key], im = SH.img(SH.sheetPath(key)); if (!im.complete || !im.naturalWidth) return;
+  const fr = Math.floor(t * 12) % 16, sx = (fr % 4) * 384, sy = Math.floor(fr / 4) * 256, sc = cvs.height / 256 * 1.18;
+  ctx.save(); ctx.translate(cvs.width / 2 + (face < 0 ? 50 : -50) * sc / 1.5, cvs.height - 14); ctx.scale(face * sc, sc); ctx.drawImage(im, sx, sy, 384, 256, -meta.px, -meta.py, 384, 256); ctx.restore();
+}
+function drawWin(cvs, id, t) {
+  const ctx = cvs.getContext('2d'); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.imageSmoothingEnabled = false;
+  const key = id + '_victory', meta = window.SH_BB[key], im = SH.img(SH.sheetPath(key)); if (!im.complete || !im.naturalWidth) { SH.preload([SH.sheetPath(key)]); return; }
+  const n = Math.floor(t * 12), fr = n < 16 ? n : 8 + (n - 16) % 8, sx = (fr % 4) * 384, sy = Math.floor(fr / 4) * 256, sc = cvs.height / 256 * 1.18;
+  ctx.save(); ctx.translate(cvs.width / 2 - 60, cvs.height - 14); ctx.scale(sc, sc); ctx.drawImage(im, sx, sy, 384, 256, -meta.px, -meta.py, 384, 256); ctx.restore();
+}
+
+/* ---------- الحلقة الرئيسية ---------- */
+let last = performance.now(), acc = 0, T = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
+  pollPads();
+  if (G.playing && !G.paused && G.match) {
+    acc += dt; const m = G.match; let n = 0;
+    while (acc >= 1 / 60 && n < 5) {
+      acc -= 1 / 60; n++;
+      const inputs = [readInput(0), G.mode === 'duo' ? readInput(1) : null];
+      m.step(1 / 60, inputs); handleEvents(m);
+    }
+    if (n === 5) acc = 0;
+    updateHud(m); R.draw(m);
+  } else if (G.playing && G.paused && G.match) { R.draw(G.match); }
+  else if (G.attract && (G.screen === 'title' || G.intro)) {
+    const m = G.attract, m2 = G.attract2, I = G.intro; acc += dt; let n = 0;
+    const burst = G.burst && (!I || I.swapped);
+    while (acc >= 1 / 60 && n < 5) { acc -= 1 / 60; n++;
+      if (G.intro) stepIntro(1 / 60);
+      if (burst || (G.burst && !G.intro)) G.burst.step(1 / 60, []);
+      else if (!I) { m.step(1 / 60, []); handleEvents(m, true); if (m2) { m2.step(1 / 60, []); m2.cam = m.cam = 192; } } }
+    if (n === 5) acc = 0;
+    const cx2 = R.ctx;
+    if (burst) {
+      R.t += 0; R.drawBurst(R.t);
+      cx2.save(); cx2.translate(C.W / 2, C.FLOOR); cx2.scale(1.25, 1.25); cx2.translate(-C.W / 2, -C.FLOOR); G.burst.cam = 192; R.draw(G.burst, { noBg: true }); cx2.restore();
+    } else {
+      const z = I ? I.zoom : 1; cx2.save(); if (z !== 1) { cx2.translate(C.W / 2, C.FLOOR - 80); cx2.scale(z, z); cx2.translate(-C.W / 2, -(C.FLOOR - 80)); }
+      R.draw(m); if (m2) R.draw(m2, { noBg: true }); cx2.restore();
+    }
+    if (G.intro) R.drawIntroFx(G.intro);
+  } else if (G.screen === 'select') {
+    cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    ['L', 'R'].forEach(s => { const c = $(s === 'L' ? 'prevL' : 'prevR').querySelector('canvas'); if (pv[s].id) drawPreview(c, pv[s].id, T, s === 'L' ? 1 : -1); else c.getContext('2d').clearRect(0, 0, c.width, c.height); });
+  } else if (G.screen === 'vs') {
+    const cs = document.querySelectorAll('.vside canvas'); drawPreview(cs[0], pv.L.id, T, 1); drawPreview(cs[1], pv.R.id, T, -1);
+  } else if (G.screen === 'result' && pv.res) {
+    pv.res.t += dt; drawWin($('s-result').querySelector('canvas'), pv.res.id, pv.res.t);
+  }
+}
+if (A) { /* الصوت جاهز بعد أول لمسة */ }
+boot();
+requestAnimationFrame(frame);
+})(window.SH);

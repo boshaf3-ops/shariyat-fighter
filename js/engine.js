@@ -1,0 +1,748 @@
+/* الشرعيات فايتر — محرك القتال (بدون واجهة؛ يعمل في المتصفح وفي Node للاختبار).
+   الخطوة الثابتة 1/60 ثانية. آلية الحركة (مشي، ركض، نطّة ورا، قفز بجاذبية، انحناء ودفاع، طيحة بعد 5 ضربات،
+   سرعة الضرب على سرعة الضغط، كومبو □ ثم ✕، السوبر بالطاقة) مأخوذة من لعبة المجلس فايتر. المحرك نفسه جديد. */
+(function (root) {
+'use strict';
+const SH = root.SH, C = SH.C, S = C.S, BB = root.SH_BB || {};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const HALF = 38, H_STAND = 285, H_CROUCH = 175;
+const GRAV = 4100, JUMP_VY = 1290, JUMP_RATE = 1.05, JUMP_H = 300;     // قفزة: تدوم 0.83 ثانية وأعلى نقطة ~200
+const NOSE_LEN = [0, 0, 0, 0.04, 0.12, 0.28, 0.48, 0.72, 0.9, 1, 1, 0.75, 0.45, 0.16, 0, 0];
+const IN0 = { left: 0, right: 0, up: 0, down: 0, pup: 0, pl: 0, pk: 0, ps: 0, pleft: 0, pright: 0, run: 0, analog: 0, lean: 0 };
+const bbAt = (key, frame) => { const b = BB[key]; return b && b.bb[clamp(frame, 1, 16) - 1]; };
+const jumpDir = inp => inp.lean || (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+
+class Fighter {
+  constructor(slot, id, human) {
+    this.slot = slot; this.id = id; this.human = human;
+    this.reset(0, 1);
+  }
+  reset(x, face) {
+    this.x = x; this.y = 0; this.vx = 0; this.face = face;
+    this.hp = 100; this.energy = 0; this.state = 'idle'; this.t = 0; this.animT = 0;
+    this.action = null; this.stun = 0; this.guard = false; this.low = false; this.invuln = 0; this.flash = 0;
+    this.buffer = null; this.pending = null; this.hits = 0; this.hitTimer = 0; this.chain = 0;
+    this.tapAt = -9; this.tapRate = 1; this.tapDir = 0; this.tapT = -9; this.walkDir = 0;
+    this.jumpT = 0; this.jumpVx = 0; this.airAtk = null; this.airUsed = false; this.held = null; this.burn = 0; this.hot = 0; this.hurtT = 0; this.fallDir = 1; this.kdPow = 1;
+  }
+  get air() { return this.y > 2; }
+  get h() { return this.state === 'crouch' || (this.action && this.action.r && this.action.r.low) || this.guard && this.low ? H_CROUCH : H_STAND; }
+}
+
+class Match {
+  /* opts: {p1:{id,human}, p2:{id,human}, stage, training, difficulty, rounds, time, rand} */
+  constructor(o) {
+    this.rand = o.rand || Math.random; this.training = !!o.training; this.difficulty = o.difficulty || 'normal';
+    this.winsNeeded = o.rounds || C.ROUNDS; this.roundTime = o.time || C.ROUND_TIME;
+    this.f = [new Fighter(0, o.p1.id, !!o.p1.human), new Fighter(1, o.p2.id, !!o.p2.human)];
+    this.score = [0, 0]; this.round = 0; this.winner = -1;
+    this.ev = []; this.fx = []; this.proj = []; this.ents = [];
+    this.now = 0; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.cam = (C.WORLD - C.W) / 2;
+    this.ai = [{ t: 0, hold: 0, guard: 0, plan: null }, { t: 0, hold: 0, guard: 0, plan: null }];
+    this.phase = 'ready'; this.pt = 0; this.timer = this.roundTime; this.superBy = -1; this.superName = '';
+    this.noAI = !!o.noAI; this.noRevive = !!o.noRevive; this.stage = o.stage || 'primary_religious_institute';
+    this.startRound();
+  }
+  emit(n, d) { this.ev.push(Object.assign({}, d || {}, { n })); }
+  players() { return this.f; }
+
+  startRound() {
+    this.round++; this.f[0].reset(480, 1); this.f[1].reset(1184, -1);
+    this.proj.length = 0; this.ents.length = 0; this.fx.length = 0;
+    this.phase = 'ready'; this.pt = 0; this.timer = this.roundTime; this.hitstop = 0; this.freeze = 0;
+    this.emit('round', { num: this.round, last: this.score[0] === this.winsNeeded - 1 && this.score[1] === this.winsNeeded - 1 });
+  }
+  busy(f) { return ['attack', 'hit', 'block', 'fall', 'down', 'getup', 'ko', 'land', 'win', 'backdash', 'held'].includes(f.state); }
+  rateOf(f) { return this.now - f.tapAt < C.TAP_GAP ? f.tapRate : 1; }
+  tap(f) {
+    f.tapRate = f.human ? clamp(C.TAP_REF / Math.max(0.01, this.now - f.tapAt), 1, C.TAP_MAX) : 1; f.tapAt = this.now;
+    if (f.state === 'attack' && f.action && f.action.kind === 'basic') f.action.rate = f.tapRate;
+  }
+
+  /* ---------- بدء الضربات ---------- */
+  begin(f, name, force) {
+    if (this.phase !== 'fight' && !this.training) return false;
+    if (f.hp <= 0 || f.air || f.state === 'jump') return false;
+    if (!force && this.busy(f)) return false;
+    const o = this.f[1 - f.slot];
+    let a;
+    if (SH.BASIC[name]) {
+      const r = SH.BASIC[name];
+      a = { name, kind: 'basic', r, key: f.id + '_' + r.sheet, fps: 18, spd: C.BASE_SPEED * r.speed, rate: this.rateOf(f), t: 0, frame: 1, done: {}, face: f.face };
+      f.energy = clamp(f.energy + 3, 0, 100);
+    } else {
+      const spec = SH.SPEC[f.id][name]; if (!spec) return false;
+      if (name === 'super') {
+        if (f.energy < C.SUPER_COST) { if (f.human) this.emit('noenergy'); return false; }
+        f.energy -= C.SUPER_COST; this.freeze = 0.55; this.superBy = f.slot; this.superName = spec.name; this.emit('super', { slot: f.slot, name: spec.name });
+      } else { f.energy = clamp(f.energy + 10, 0, 100); this.emit('combo', { slot: f.slot }); }
+      a = { name, kind: 'special', spec, r: spec, key: f.id + '_' + (spec.sheet || name), fps: 16, spd: C.SPECIAL_SPEED, rate: 1, t: 0, frame: 1, done: {}, face: f.face, ev: {} };
+      if (spec.inv) a.inv = spec.inv;
+      if (spec.shout) this.emit('shout', { slot: f.slot, text: spec.shout });
+    }
+    f.state = 'attack'; f.t = 0; f.vx = 0; f.guard = false; f.buffer = null; f.action = a;
+    this.emit('swing', { slot: f.slot, name: a.kind === 'basic' ? 'basic' : name, id: f.id });
+    return true;
+  }
+  jump(f, dir) {
+    if (this.busy(f) || f.air) return false;
+    f.state = 'jump'; f.t = 0; f.jumpT = 0; f.y = 0; f.airAtk = null; f.airUsed = false; f.jumpVx = dir * (f.runJump ? 450 : 330); f.runJump = false; f.guard = false; f.buffer = null;
+    this.emit('jump', { slot: f.slot });
+    return true;
+  }
+  handlePress(f, inp) {
+    if (this.freeze > 0) return;
+    const a = f.state === 'attack' && f.action;
+    if (a && a.kind === 'special') { f.pending = null; return; }     // الكومبو والسوبر إذا انطلقوا يكملون للآخر
+    if (f.state === 'jump' && (inp.pl || inp.pk) && !f.airAtk && !f.airUsed && f.jumpT > 0.1 && f.jumpT < 0.85) {      // ضربة هوائية: بوكس أو رفسة وأنت فوق
+      f.airUsed = true; f.airAtk = { kind: inp.pk ? 'kick' : 'light', t: 0, frame: 5, hit: false };
+      this.tap(f); this.emit('swing', { slot: f.slot, name: 'basic', id: f.id }); return;
+    }
+    if (inp.ps) { this.begin(f, 'super', true); return; }
+    if (inp.pup) { const dir = jumpDir(inp); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
+    const press = move => { if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; } };
+    if (inp.pl || inp.pk) this.tap(f);
+    const sp2 = SH.SPEC[f.id] && SH.SPEC[f.id].combo2;
+    if (sp2 && inp.pc2 && !f.air) { f.pending = null; f.pendingK = null; this.begin(f, 'combo2', true); return; }
+    if (inp.pk) f.pendingK = this.now;
+    if (sp2 && inp.pl && f.pendingK != null && this.now - f.pendingK <= C.COMBO_WINDOW && this.now - f.pendingK > 0.001 && !f.air) { f.pending = null; f.pendingK = null; this.begin(f, 'combo2', true); return; }
+    if (inp.pl) f.pending = this.now;
+    if (inp.pk && f.pending != null) {
+      const ok = this.now - f.pending <= C.COMBO_WINDOW && !f.air; f.pending = null;
+      if (ok) { f.pendingK = null; this.begin(f, 'combo', true); return; }
+    }
+    if (inp.pl) press(inp.down ? 'heavy' : 'light');
+    if (inp.pk) press(inp.down ? 'low' : 'kick');
+  }
+  runBuffer(f) {
+    if (!f.buffer) return;
+    const b = f.buffer; f.buffer = null;
+    if (b.name === 'jump') this.jump(f, b.dir); else this.begin(f, b.name);
+  }
+
+  /* ---------- الإصابات ---------- */
+  front(a, b, face) { const d = b.x - a.x; return (d === 0 ? 1 : Math.sign(d)) === face; }
+  blocking(t) { return t.guard && !t.air && t.state !== 'attack' && t.state !== 'hit' && t.state !== 'fall' && t.state !== 'held'; }
+  vulnerable(t) { return t.hp > 0 && t.invuln <= 0 && !['fall', 'down', 'getup', 'ko', 'held', 'win'].includes(t.state); }
+  /* r: {dmg, push, stun, kd, launch, sfx, special, unblockable, gain, hot, burn, hit pos} */
+  strike(att, tgt, r) {
+    if (!this.vulnerable(tgt)) return false;
+    const dir = Math.sign(tgt.x - att.x) || att.face;
+    const blocked = this.blocking(tgt) && !r.unblockable;
+    let dmg = r.dmg; if (blocked) dmg = Math.max(1, Math.round(dmg * 0.25));
+    tgt.hp = Math.max(0, tgt.hp - dmg); tgt.flash = 0.10;
+    if (!(att.action && att.action.name === 'super')) att.energy = clamp(att.energy + (r.special ? 6 : r.gain || 8), 0, 100);
+    tgt.energy = clamp(tgt.energy + (blocked ? 8 : 5), 0, 100);
+    const hy = r.hy != null ? r.hy : (tgt.y + (tgt.h * 0.62));
+    const hx = tgt.x - dir * 16;
+    if (blocked) {
+      tgt.chain = 0; tgt.state = 'block'; tgt.t = 0; tgt.stun = r.special ? 0.3 : 0.18; tgt.vx = dir * (r.push || 24) * 5; tgt.action = null; if (tgt.state !== 'fall') tgt.vy = 0;
+      this.emit('block', { slot: tgt.slot, x: hx, y: hy });
+      this.addFx('spark', hx, hy, { life: 0.22, sc: 0.8, col: '#9bd8ff' });
+      this.hitstop = Math.max(this.hitstop, 0.03);
+      return true;
+    }
+    tgt.hits++; tgt.hitTimer = 1.2; if (tgt.hits >= 2) this.emit('hits', { slot: att.slot, cnt: tgt.hits });
+    tgt.action = null; tgt.buffer = null; tgt.pending = null;
+    let kd;
+    if (!r.special) { tgt.chain++; kd = tgt.chain >= C.KD_HITS || tgt.air; } else kd = !!r.kd;
+    if (tgt.hp <= 0) kd = true;
+    this.emit('hit', { slot: tgt.slot, by: att.slot, x: hx, y: hy, dmg, sfx: r.sfx || 'light', heavy: dmg >= 9 || kd, id: tgt.id });
+    this.addFx('spark', hx, hy, { life: 0.28, sc: clamp(0.7 + dmg / 20, 0.8, 1.9), col: r.col || '#fff3a6' });
+    if (r.hot) { tgt.hot = 1.4; }
+    if (r.burn) { tgt.burn = 1.6; }
+    this.hitstop = Math.max(this.hitstop, r.hs || (kd ? 0.09 : dmg >= 9 ? 0.06 : 0.035));
+    if (r.shake) this.shake = Math.max(this.shake, r.shake);
+    if (kd) this.knockdown(tgt, dir, r.launch || (tgt.hp <= 0 ? 1.2 : 1), r.push);
+    else { tgt.state = 'hit'; tgt.t = 0; tgt.stun = r.stun || 0.3; tgt.vx = dir * (r.push || 24) * 5; tgt.y = Math.max(0, tgt.y); tgt.vy = 0; tgt.hurtT = 0; }
+    return true;
+  }
+  knockdown(t, dir, power, push) {
+    t.state = 'fall'; t.t = 0; t.stun = 0; t.guard = false; t.chain = 0; t.action = null; t.held = null;
+    t.vy = 430 * power; t.vx = dir * (270 + (push || 0) * 1.2) * power; t.y = Math.max(t.y, 1); t.fallDir = dir; t.face = -dir; t.kdPow = power;
+    this.shake = Math.max(this.shake, 4);
+  }
+  addFx(k, x, y, o) { this.fx.push(Object.assign({ k, x, y, t: 0, life: 0.4 }, o || {})); }
+
+  /* ضرب قريب: كل الحركات القريبة تقيس المدى من رسم الملف نفسه (أقصى امتداد لليد أو الرجل أو طبقة المؤثر في فريم الإصابة) */
+  reachOf(f, a, frame, wide) {
+    let m = 0;
+    const p = bbAt(a.key, frame), x = bbAt(a.key + '_fx', frame);
+    if (p) m = Math.max(m, p[2]); if (x) m = Math.max(m, x[2]);
+    if (wide) { const w = bbAt(a.key + '_fx', frame); if (w) m = Math.max(m, w[2]); }
+    return Math.max(110, m * S);
+  }
+  meleeTest(att, tgt, reach, opt) {
+    opt = opt || {};
+    if (!this.vulnerable(tgt)) return false;
+    const dx = (tgt.x - att.x) * att.face, ady = Math.abs(tgt.x - att.x);
+    if (opt.aura) { if (ady > opt.aura + HALF) return false; }
+    else if (dx < -26 || dx > reach + HALF) return false;
+    const dy = tgt.y - att.y;
+    if (opt.low && tgt.y > 90) return false;
+    if (opt.high && tgt.h < 200 && tgt.y < 40) return false;
+    if (Math.abs(dy) > 190) return false;
+    return true;
+  }
+
+  /* ---------- المقذوفات ---------- */
+  spawnProj(f, sh, a) {
+    const spec = sh;
+    let mx, my;
+    if (spec.mz) { mx = spec.mz[0]; my = spec.mz[1]; }
+    else { const b = bbAt(a.key + '_fx', spec.f) || bbAt(a.key + '_fx', spec.f + 1); if (b) { mx = (b[0] + b[2]) / 2; my = (b[1] + b[3]) / 2; } else { mx = 80; my = -120; } }
+    const face = f.face;
+    const p = {
+      owner: f.slot, id: f.id, x: f.x + face * mx * S, y: -my * S + (spec.y || 0), vx: face * spec.speed, vy: spec.vy ? -spec.vy : 0, g: spec.g || 0,
+      face, spr: spec.spr, dmg: spec.dmg, hit: spec.hit, h: spec.h || 50, w: Math.max(36, (spec.spr.w || 80) * 0.5), kd: !!spec.kd, age: 0, life: 3,
+      x0: f.x + face * mx * S, trail: spec.trail, pierce: !!spec.pierce, burn: !!spec.burn, ground: !!spec.ground, floor: !!spec.floor, pop: !!spec.pop, drip: !!spec.drip, glow: spec.glow, hearts: !!spec.hearts,
+      big: !!spec.big, ball: !!spec.ball, dust: !!spec.dust, fxn: spec.fx, hitSet: {}, sp: spec.spr, seed: this.rand() * 6.28
+    };
+    if (p.floor) { p.y = (p.h) / 2 + 4; }
+    this.proj.push(p);
+    if (spec.muz) this.addFx('img', p.x, p.y, { src: 'img/fx/13_muzzle_flash.png', w: 96, life: 0.12, face, fade: 1 });
+    if (spec.fx) this.emit('sfx', { s: spec.fx, slot: f.slot });
+    if (spec.last || spec.f) this.emit('shot', { slot: f.slot, id: f.id });
+  }
+  updateProj(dt) {
+    for (let i = this.proj.length - 1; i >= 0; i--) {
+      const p = this.proj[i]; p.age += dt;
+      p.x += p.vx * dt;
+      if (p.g) { p.vy += p.g * dt; p.y -= p.vy * dt; }
+      let dead = p.age > p.life || p.x < -200 || p.x > C.WORLD + 200;
+      if (p.g && p.y <= 6) { dead = true; this.addFx('dust', p.x, 4, { life: 0.4, sc: 1 }); }
+      if (p.burn && this.rand() < 0.9) this.addFx('ember', p.x - p.face * 30, p.y + (this.rand() - 0.5) * 30, { life: 0.5, vx: -p.face * (60 + this.rand() * 120), vy: 40 + this.rand() * 90, col: p.glow || (this.rand() < 0.5 ? '#ffb02e' : '#ff5a1e') });
+      if (p.drip && this.rand() < 0.7) this.addFx('drop', p.x, p.y + 10, { life: 0.5, vx: (this.rand() - 0.5) * 80, vy: 20, col: '#d08a3a' });
+      if (p.hearts && this.rand() < 0.3) this.addFx('heart', p.x, p.y + 20, { life: 0.6, vx: 0, vy: 60 });
+      if (!dead) {
+        const t = this.f[1 - p.owner], att = this.f[p.owner];
+        if (this.vulnerable(t) && !p.hitSet[t.slot]) {
+          const lo = t.y, hi = t.y + t.h;
+          const ok = Math.abs(p.x - t.x) < HALF + p.w * 0.5 && p.y + p.h * 0.4 > lo && p.y - p.h * 0.4 < hi && !(p.ground && t.y > 130);
+          if (ok) {
+            p.hitSet[t.slot] = true;
+            const r = { dmg: p.dmg, push: p.big ? 60 : 36, stun: 0.4, kd: p.kd, special: true, sfx: p.hit === 'big' ? 'big' : 'light', burn: p.burn, hy: p.y, col: p.glow };
+            this.strike(att, t, r);
+            if (p.burn) { for (let k = 0; k < 14; k++) this.addFx('ember', p.x, p.y, { life: 0.7, vx: (this.rand() - 0.5) * 360, vy: 120 + this.rand() * 260, col: p.glow || (this.rand() < 0.5 ? '#ffd23f' : '#ff5a1e') }); this.addFx('ring', p.x, p.y, { life: 0.4, sc: 1.4, col: p.glow || '#ff8a3d' }); this.emit('sfx', { s: 'boom', slot: att.slot }); }
+            if (p.ball) this.addFx('ballboom', p.x, p.y, { life: 0.35, sc: 1 });
+            if (p.pop) { this.addFx('img', p.x, p.y, { src: 'img/fx/01_bubble_burst.png', w: 130, life: 0.32, noflip: 1, grow: 0.5 }); this.addFx('ring', p.x, p.y, { life: 0.28, sc: 0.9, col: '#6ec8ff' }); }
+            if (!p.pierce) dead = true;
+          }
+        }
+      }
+      if (dead) this.proj.splice(i, 1);
+    }
+  }
+
+  /* ضربة هوائية: تستعمل فريمات البوكس والرفسة الموجودة وهو فوق */
+  runAirAttack(f, o, dt) {
+    const A = f.airAtk, r = SH.BASIC[A.kind === 'kick' ? 'kick' : 'light'];
+    A.t += dt; A.frame = clamp(5 + Math.floor(A.t / 0.26 * 7), 5, 12);
+    if (!A.hit && A.frame >= 8 && A.frame <= 10 && this.vulnerable(o)) {
+      const dx = (o.x - f.x) * f.face;
+      if (dx > -26 && dx < r.reach + 20 + HALF && f.y < o.y + o.h * 1.12 && f.y > o.y - 90) {
+        A.hit = true; this.strike(f, o, { dmg: r.dmg, push: r.push, stun: r.stun, sfx: r.sfx, gain: r.gain });
+      }
+    }
+    if (A.t > 0.3) f.airAtk = null;
+  }
+
+  /* ---------- حدث الحركة الخاصة (كل فريم) ---------- */
+  runAction(f, o, a, dt) {
+    const spec = a.spec, r = a.r;
+    // ---- التقدم بالزمن ----
+    let adv = dt * a.rate * a.spd;
+    if (spec && spec.slow && spec.slow[a.frame]) adv /= spec.slow[a.frame];
+    if (a.hold) adv = 0;
+    a.t += adv;
+    const frame = clamp(Math.floor(a.t * a.fps) + 1, 1, 16);
+    if (a.special === 'skeleton' && a.frame <= 10 && frame > 10 && !a.skelDone) { a.t = 10 * (1 / a.fps) - 0.0001; a.hold = true; a.holdT = 0; }
+    a.frame = a.hold ? 10 : frame;
+    if (a.hold) { a.holdT += dt; f.invuln = Math.max(f.invuln, 0.1); if (a.skelDone || a.holdT > 2.2) { a.hold = false; a.t = 10 / a.fps; } }
+    const fr = a.frame;
+    if (a.inv && fr >= a.inv[0] && fr <= a.inv[1]) f.invuln = Math.max(f.invuln, 0.08);
+
+    if (a.kind === 'basic') {
+      if (!a.done.h && fr >= r.f[0] && fr <= r.f[1]) {
+        const reach = Math.min(this.reachOf(f, a, fr), r.reach + 40) ;
+        if (this.meleeTest(f, o, Math.max(reach, r.reach * 0.8), { low: false })) { a.done.h = true; this.strike(f, o, { dmg: r.dmg, push: r.push, stun: r.stun, sfx: r.sfx, gain: r.gain, hs: undefined }); }
+        else if (fr >= r.f[1]) a.done.h = 'miss';
+      }
+      if (!a.whiffed && fr > r.f[1] && !a.done.h) { a.whiffed = true; this.emit('whiff', { slot: f.slot }); }
+    } else {
+      this.runSpecial(f, o, a, fr, dt);
+    }
+    if (a.t * a.fps >= 16) { this.endAction(f); return; }
+    if (a.kind === 'basic' && a.t * a.fps > 16 * 0.62 && f.buffer && f.buffer.name !== 'jump') { f.state = 'idle'; f.action = null; const b = f.buffer; f.buffer = null; this.begin(f, b.name); }
+  }
+  endAction(f) {
+    f.state = 'idle'; f.action = null; f.animT = 0; this.runBuffer(f);
+  }
+
+  runSpecial(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face;
+    // أول فريم: تهيئة
+    if (spec.special && !a.init) {
+      a.init = true; a.special = spec.special;
+      if (spec.special === 'vehicle') a.veh = { off: 0, stopped: false, hit: false };
+      if (spec.special === 'wolves') a.wolves = 0;
+      if (spec.special === 'skeleton') { a.skel = null; }
+    }
+    // حركة أمامية (ركض داخل الحركة)
+    if (spec.run && spec.special !== 'vehicle') {
+      const [r0, r1, v] = spec.run;
+      if (fr >= r0 && fr <= r1 && Math.abs(o.x - f.x) > 90) f.x = clamp(f.x + face * v * dt, C.LEFT, C.RIGHT);
+    }
+    // مقذوفات
+    if (spec.shots) spec.shots.forEach((sh, i) => { if (!a.ev['s' + i] && fr >= sh.f) { a.ev['s' + i] = 1; this.spawnProj(f, sh, a); } });
+    // إصابات قريبة
+    if (spec.hits) spec.hits.forEach((h, i) => {
+      if (a.ev['h' + i] || fr < h.f) return;
+      if (fr > h.f + 1) { a.ev['h' + i] = 1; return; }
+      a.ev['h' + i] = 1;
+      let ok, reach = h.reachFx ? this.reachOf(f, a, fr, h.wide) : (h.reach || 200);
+      if (h.aura) ok = this.meleeTest(f, o, 0, { aura: h.aura }); else ok = this.meleeTest(f, o, reach, {});
+      if (ok) {
+        const hy = f.y + 170;
+        const kd = !!h.kd;
+        this.strike(f, o, { dmg: h.dmg, push: h.push, stun: h.stun, kd, special: true, sfx: h.sfx, hot: h.hot, launch: h.launch, shake: h.shake, hy: o.y + 150 });
+        if (h.bite) this.addFx('fang', o.x - face * 20, o.y + 200, { life: 0.4 });
+        if (h.mist || h.pills || h.slash) this.addFx('ring', o.x, o.y + 160, { life: 0.3, sc: 1, col: '#ffffff' });
+        if (h.uppercut) { o.vy = 700; o.y = 2; this.addFx('boom', o.x, o.y + 100, { life: 0.5, sc: 1.4 }); }
+      }
+    });
+    // نقاط ثابتة بالتأثيرات
+    this.specialFx(f, o, a, fr, dt);
+    // ---- الحركات الخاصة ----
+    switch (spec.special) {
+      case 'nose': this.runNose(f, o, a, fr, dt); break;
+      case 'grab': this.runGrab(f, o, a, fr, dt); break;
+      case 'hug': this.runHug(f, o, a, fr, dt); break;
+      case 'vehicle': this.runVehicle(f, o, a, fr, dt); break;
+      case 'skeleton': this.runSkeleton(f, o, a, fr, dt); break;
+      case 'wolves': this.runWolves(f, o, a, fr, dt); break;
+      case 'ko': this.runKO(f, o, a, fr, dt); break;
+    }
+  }
+  specialFx(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face;
+    if (spec.pour && fr >= spec.pour[0] && fr <= spec.pour[1]) {            // شاي كرك: ينكت الماي ويطلع بخار
+      const b = bbAt(a.key + '_fx', fr);
+      if (b) {
+        const sx = f.x + face * 40 * S, sy = 148 * S * 0.9;
+        const ex = f.x + face * Math.max(150, b[2] * S);
+        for (let k = 0; k < 3; k++) this.addFx('drop', sx + face * this.rand() * (ex - sx) * face, sy - this.rand() * 90, { life: 0.7, vx: face * (180 + this.rand() * 260), vy: 60 + this.rand() * 160, col: this.rand() < 0.5 ? '#b8691f' : '#e0a24a', g: 1500 });
+        if (this.rand() < 0.8) this.addFx('steam', sx + face * this.rand() * (ex - sx) * face, sy + 20, { life: 0.9, vy: 90 + this.rand() * 60, vx: (this.rand() - 0.5) * 30 });
+        if (this.rand() < 0.35) this.addFx('puddle', f.x + face * (b[2] * S) * (0.6 + this.rand() * 0.4), 2, { life: 0.7 });
+      }
+    }
+    if (spec.pills && fr >= spec.pills[0] && fr <= spec.pills[1]) { if (this.rand() < 0.5) this.addFx('pill', f.x + face * (60 + this.rand() * 90), 230 + this.rand() * 40, { life: 0.5, vx: face * (800 + this.rand() * 400), vy: (this.rand() - 0.5) * 120, col: ['#ff5a5a', '#4aa8ff', '#6fe05a', '#ffd23f', '#c47bff'][Math.floor(this.rand() * 5)] }); }
+    if (spec.burst && fr >= spec.burst[0] && fr <= spec.burst[1] && this.rand() < 0.5) this.addFx('mist', f.x + face * (80 + this.rand() * 220), 180 + this.rand() * 50, { life: 0.6, vx: face * 100 });
+    if (spec.beam === 'amer' || (spec.hits && spec.hits[0] && spec.hits[0].beam)) { }
+    if (a.name === 'combo' && f.id === '15' && fr >= 7 && fr <= 8 && !a.ev.kick) { a.ev.kick = 1; this.addFx('ring', f.x + face * 90, 40, { life: 0.3, sc: 1, col: '#ffffff' }); this.emit('sfx', { s: 'whiff', slot: f.slot }); }
+    if (f.id === '16' && a.name === 'combo' && fr >= 5 && fr <= 12 && this.rand() < 0.6) this.addFx('ring', f.x, 120 + this.rand() * 100, { life: 0.25, sc: 0.8, col: '#ffffff', arc: 1 });
+    if (a.name === 'super' && f.id === '16' && fr >= 5 && fr <= 13 && !a.ev['sp' + fr]) {      // شرر ذهبي وأزرق من القبضة ينزل للأسفل بإحداثيات العالم
+      a.ev['sp' + fr] = 1; const b = bbAt(a.key + '_fx', fr);
+      if (b) for (let k = 0; k < 2; k++) this.addFx('img', f.x + face * ((b[0] + b[2]) / 2 + (this.rand() - 0.5) * 16) * S, -((b[1] + b[3]) / 2) * S + (this.rand() - 0.5) * 30, { src: 'img/fx/16_blue_gold_sparks.png', w: 120, life: 0.75, vy: -(160 + this.rand() * 220), g: 500, face: this.rand() < 0.5 ? 1 : -1, noflip: 0, fade: 1, spin: (this.rand() - 0.5) * 3 });
+    }
+    if (a.name === 'super' && f.id === '16' && fr >= 8 && fr <= 10) { if (this.rand() < 0.7) this.addFx('ember', f.x + face * 30, 120, { life: 0.6, vx: (this.rand() - 0.5) * 260, vy: 200 + this.rand() * 300, col: this.rand() < 0.5 ? '#ffd23f' : '#fff' }); }
+    if (f.id === '12' && a.name === 'super' && fr >= 8 && fr <= 14 && this.rand() < 0.6) this.addFx('ember', f.x + face * (100 + this.rand() * 200), 120 + this.rand() * 140, { life: 0.5, vx: face * 100, vy: 40, col: '#ffe27a' });
+    if (f.id === '14' && fr >= 4 && fr <= 15 && this.rand() < 0.7) this.addFx('ember', f.x + (this.rand() - 0.5) * 200, 40 + this.rand() * 220, { life: 0.8, vx: 0, vy: 80 + this.rand() * 80, col: '#fff3a6' });
+    if (f.id === '01' && a.name === 'super' && fr === 15 && !a.ev.mon) a.ev.mon = 1;
+  }
+
+  /* خشم خالد الحامر: يطول لآخر الساحة */
+  runNose(f, o, a, fr, dt) {
+    const face = a.face, t0 = (fr - 1 + ((a.t * a.fps) % 1)) ;
+    const i = Math.min(15, Math.floor(a.t * a.fps)), j = Math.min(15, i + 1), k = (a.t * a.fps) - i;
+    const ratio = NOSE_LEN[i] + (NOSE_LEN[j] - NOSE_LEN[i]) * k;
+    const edge = face > 0 ? C.RIGHT - f.x : f.x - C.LEFT;
+    const lmax = clamp(edge + 160, 520, 1500);
+    const x0 = f.x + face * 16 * S, h0 = 170 * S;
+    a.nose = { len: lmax * ratio, x0, h0, face };
+    if (!a.ev.nose && ratio >= 0.12) { a.ev.nose = 1; this.emit('sfx', { s: 'swing', slot: f.slot }); }
+    if (!a.done.hit && fr >= 7 && fr <= 12) {
+      const tip = x0 + face * a.nose.len;
+      const t = o;
+      if (this.vulnerable(t) && (t.x - x0) * face > -20 && (tip - t.x) * face > -HALF + 8) {
+        const th = t.h;
+        if (t.y <= h0 + 10 && t.y + th >= h0 - 20) {
+          a.done.hit = true;
+          this.strike(f, t, { dmg: spec32(a), push: 90, stun: 0.5, kd: true, special: true, sfx: 'big', launch: 1.15, shake: 7, hy: h0 });
+          this.emit('sfx', { s: 'iron_slam', slot: f.slot });
+        }
+      }
+    }
+    if (fr >= 11 && !a.done.hit) a.done.hit = 'miss';
+  }
+  /* ابتلاع دكتور عامر */
+  runGrab(f, o, a, fr, dt) {
+    const face = a.face;
+    if (fr >= 3 && fr <= 4 && !a.ev.test) {
+      if (fr === 4) a.ev.test = 1;
+      if (this.vulnerable(o) && !o.air && (o.x - f.x) * face > -40 && (o.x - f.x) * face < 330 && !a.grab) {
+        a.grab = true; a.ev.test = 1; o.state = 'held'; o.held = { by: f.slot, t: 0 }; o.action = null; o.guard = false; o.vx = 0;
+        this.emit('sfx', { s: 'iron_lift', slot: f.slot });
+      }
+    }
+    if (fr >= 5 && !a.grab && !a.ev.fail) {                 // فشل القبض: يلغي الباقي ويقوم
+      a.ev.fail = 1; a.t = Math.max(a.t, 16 / a.fps); this.emit('sfx', { s: 'whiff', slot: f.slot });
+    }
+    if (a.grab && o.held) {
+      o.held.t += dt;
+      if (fr >= 5 && fr <= 8 && !a.ev.lift) { a.ev.lift = 1; }
+      if (fr >= 14 && !a.ev.burp) { a.ev.burp = 1; this.emit('sfx', { s: 'khaldan_super', slot: f.slot }); this.addFx('ring', f.x + face * 60, 150, { life: 0.4, sc: 1.2, col: '#d7ff9a' }); this.shake = Math.max(this.shake, 5); }
+      if (fr >= 9 && fr <= 13 && !a.ev.belly) { a.ev.belly = 1; this.emit('sfx', { s: 'robot', slot: f.slot }); }
+      if (fr >= 15 && !a.ev.out) {
+        a.ev.out = 1; o.held = null; o.state = 'idle'; o.invuln = 0;
+        o.x = clamp(f.x + face * 90, C.LEFT, C.RIGHT);
+        this.strike(f, o, { dmg: 36, push: 90, stun: 0.5, kd: true, special: true, sfx: 'big', launch: 1.5, shake: 8, hy: 150 });
+      }
+    }
+  }
+  /* رشيد: يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه */
+  runHug(f, o, a, fr, dt) {
+    const face = a.face, spec = a.spec;
+    if (fr >= 4 && !a.ev.test) {
+      a.ev.test = 1; const dx = (o.x - f.x) * face;
+      if (this.vulnerable(o) && !o.air && dx > -30 && dx < 300) {
+        a.grab = true; o.state = 'held'; o.held = { by: f.slot, t: 0 }; o.action = null; o.guard = false; o.vx = 0; o.face = -face;
+        this.emit('sfx', { s: 'iron_lift', slot: f.slot });
+      } else this.emit('sfx', { s: 'whiff', slot: f.slot });
+    }
+    if (!a.grab || !o.held) return;
+    o.held.t += dt; o.y = 0; o.face = -face;
+    const px = fr <= 5 ? 80 : fr === 6 ? 58 : 42;
+    o.x = clamp(f.x + face * px * S, C.LEFT, C.RIGHT);
+    spec.bites.forEach(bf => {
+      if (fr >= bf && !a.ev['b' + bf]) {
+        a.ev['b' + bf] = 1;
+        o.hp = Math.max(1, o.hp - spec.biteDmg); o.flash = 0.1; f.energy = clamp(f.energy + 4, 0, 100); o.energy = clamp(o.energy + 3, 0, 100);
+        this.emit('hit', { slot: o.slot, by: f.slot, x: o.x, y: 235, dmg: spec.biteDmg, sfx: 'light', heavy: true, id: o.id });
+        this.addFx('fang', o.x - face * 14, 238, { life: 0.45 }); this.addFx('spark', o.x - face * 10, 236, { life: 0.25, sc: 0.8, col: '#ff6b6b' });
+        this.hitstop = Math.max(this.hitstop, 0.04); this.shake = Math.max(this.shake, 2);
+      }
+    });
+    if (fr >= 12 && !a.ev.out) {
+      a.ev.out = 1; o.held = null; o.state = 'idle'; o.invuln = 0; o.x = clamp(f.x + face * 90, C.LEFT, C.RIGHT);
+      this.strike(f, o, { dmg: spec.dmg, push: 90, stun: 0.5, kd: true, special: true, sfx: 'big', launch: 1.3, shake: 6, hy: 150 });
+    }
+  }
+  /* سيارة / دراجة */
+  runVehicle(f, o, a, fr, dt) {
+    const spec = a.spec, V = a.veh, face = a.face;
+    if (fr >= spec.hide[0] && fr <= spec.hide[1]) f.invuln = Math.max(f.invuln, 0.08);
+    if (fr >= spec.run[0] && fr <= spec.run[1] && !V.stopped) {
+      const b = bbAt(spec.sheet, fr), front = (b ? b[2] : 280) * S;
+      const gap = (o.x - f.x) * face - front;
+      if (!V.hit && !o.air && o.y < 120 && this.vulnerable(o) && gap <= HALF && gap > -300) {
+        V.hit = true; V.stopped = true;
+        this.strike(f, o, { dmg: spec.dmg, push: 110, stun: 0.5, kd: true, special: true, sfx: 'big', launch: 1.4, shake: 9, hy: 120 });
+        this.emit('sfx', { s: spec.bike ? 'bike_hit' : 'iron_hit', slot: f.slot });
+        this.addFx('boom', o.x, 120, { life: 0.5, sc: 1.2 });
+      } else {
+        f.x = clamp(f.x + face * spec.speed * dt, C.LEFT, C.RIGHT);
+        if (this.rand() < 0.8) this.addFx('dust', f.x - face * 190, 6, { life: 0.5, sc: 0.8, vx: -face * 100 });
+        if (!a.ev.engine) { a.ev.engine = 1; this.emit('sfx', { s: spec.bike ? 'bike_dash' : 'ship_wake', slot: f.slot }); this.shake = Math.max(this.shake, 3); }
+      }
+    }
+    if (fr === 4 && !a.ev.in) { a.ev.in = 1; this.emit('sfx', { s: spec.bike ? 'bike_bell' : 'ship_horn', slot: f.slot }); }
+  }
+  /* هيكل رشيد */
+  runSkeleton(f, o, a, fr, dt) {
+    const face = a.face;
+    if (fr >= 3 && !a.ev.spawn) {
+      a.ev.spawn = 1; this.emit('sfx', { s: 'robot', slot: f.slot });
+      const e = { type: 'skel', owner: f.slot, x: f.x + face * 40, face, st: 'exit', t: 0, parent: a, speed: 820, hit: false };
+      this.ents.push(e); a.skel = e;
+    }
+    if (a.skel && a.skel.st === 'gone') a.skelDone = true;
+  }
+  /* ذئاب بوجيري */
+  runWolves(f, o, a, fr, dt) {
+    const face = a.face;
+    if (fr >= 5 && fr <= 9 && a.wolves < fr - 4) {
+      a.wolves++;
+      this.ents.push({ type: 'wolf', owner: f.slot, x: f.x + face * 60, face, st: 'run', t: 0, speed: 880 + a.wolves * 24, hit: false, last: a.wolves === 5, jit: this.rand() * 6 });
+      this.emit('sfx', { s: 'zap', slot: f.slot });
+    }
+  }
+  /* انفجار الشيخ صالح */
+  runKO(f, o, a, fr, dt) {
+    if (fr >= 8 && fr <= 12 && !a.ev.ko) {
+      if (fr >= 9) a.ev.ko = 1;
+      if (this.vulnerable(o) && Math.abs(o.x - f.x) <= a.spec.aura + HALF && o.y < 200) {
+        a.ev.ko = 1;
+        o.hp = 1; this.strike(f, o, { dmg: 999, push: 120, stun: 0.6, kd: true, special: true, sfx: 'big', launch: 1.6, shake: 12, unblockable: true, hy: 160 });
+        this.addFx('flash', o.x, 160, { life: 0.6 });
+      }
+    }
+    if (fr === 8 && !a.ev.boom) { a.ev.boom = 1; this.emit('sfx', { s: 'boom_big', slot: f.slot }); this.addFx('flash', f.x, 160, { life: 0.5 }); this.shake = Math.max(this.shake, 10); }
+  }
+  updateEnts(dt) {
+    for (let i = this.ents.length - 1; i >= 0; i--) {
+      const e = this.ents[i], att = this.f[e.owner], tgt = this.f[1 - e.owner]; e.t += dt;
+      if (e.type === 'skel') {
+        const dist = (tgt.x - e.x) * e.face;
+        if (e.st === 'exit') { if (e.t > 0.25) { e.st = 'run'; e.t = 0; } }
+        else if (e.st === 'run') {
+          e.x = clamp(e.x + e.face * e.speed * dt, C.LEFT - 60, C.RIGHT + 60);
+          if (dist < 230 || e.t > 2.2) { e.st = 'prep'; e.t = 0; }
+        } else if (e.st === 'prep') { if (e.t > 0.12) { e.st = 'leap'; e.t = 0; e.lx0 = e.x; e.ltx = clamp(tgt.x - e.face * 30, C.LEFT, C.RIGHT); } }
+        else if (e.st === 'leap') {
+          const k = Math.min(1, e.t / 0.3); e.x = e.lx0 + (e.ltx - e.lx0) * k; e.y = Math.sin(k * Math.PI) * 120;
+          if (k >= 1) { e.st = 'boom'; e.t = 0; this.emit('sfx', { s: 'boom_big', slot: e.owner }); this.shake = Math.max(this.shake, 8);
+            if (this.vulnerable(tgt) && Math.abs(tgt.x - e.x) < 170 && tgt.y < 130) this.strike(att, tgt, { dmg: 36, push: 90, stun: 0.5, kd: true, special: true, sfx: 'big', launch: 1.35, hy: 120 });
+            for (let k2 = 0; k2 < 14; k2++) this.addFx('ember', e.x, 80, { life: 0.7, vx: (this.rand() - 0.5) * 420, vy: 120 + this.rand() * 300, col: this.rand() < 0.5 ? '#ffb02e' : '#e8e0c8' }); }
+        } else if (e.st === 'boom') { if (e.t > 0.3) { e.st = 'smoke'; e.t = 0; } }
+        else if (e.st === 'smoke') { if (e.t > 0.45) { e.st = 'gone'; } }
+        if (e.st === 'gone') { this.ents.splice(i, 1); }
+      } else if (e.type === 'wolf') {
+        if (e.st === 'run') {
+          e.x += e.face * e.speed * dt;
+          const dist = (tgt.x - e.x) * e.face;
+          if (dist < 200 && dist > -60 && !e.leaped) { e.leaped = true; e.st = 'leap'; e.t = 0; }
+          if (e.x < C.LEFT - 100 || e.x > C.RIGHT + 100) this.ents.splice(i, 1);
+        } else if (e.st === 'leap') {
+          e.x += e.face * (e.speed * 0.9) * dt; e.y = Math.sin(Math.min(1, e.t / 0.38) * Math.PI) * 90;
+          if (!e.hit && this.vulnerable(tgt) && Math.abs(tgt.x - e.x) < HALF + 55 && tgt.y < 150 + e.y * 0.2) {
+            e.hit = true; const kd = e.last;
+            this.strike(att, tgt, { dmg: att.action && att.action.spec ? att.action.spec.dmg : 7, push: 34, stun: 0.3, kd, special: true, sfx: 'light', hy: 100 });
+            this.addFx('puff', e.x, 80, { life: 0.4 }); this.ents.splice(i, 1); continue;
+          }
+          if (e.t > 0.55) { e.st = 'run'; e.t = 0; e.y = 0; }
+        }
+      }
+    }
+  }
+
+  /* ---------- كل مقاتل كل خطوة ---------- */
+  updateFighter(f, o, inp, dt) {
+    f.flash = Math.max(0, f.flash - dt); f.invuln = Math.max(0, f.invuln - dt);
+    f.animT += dt; f.t += dt; f.hurtT += dt;
+    if (f.hot > 0) f.hot -= dt; if (f.burn > 0) f.burn -= dt;
+    if (f.hitTimer > 0) { f.hitTimer -= dt; if (f.hitTimer <= 0 && f.state !== 'hit') { f.hits = 0; f.chain = 0; } }
+    if (f.buffer) { f.buffer.t -= dt; if (f.buffer.t <= 0) f.buffer = null; }
+    // أمان: أي مقاتل مرفوع عن الأرض وهو مو بحالة قفز/سقوط/ممسوك لازم ينزل (ما يعلق بالهوا)
+    if (f.y > 0 && f.state !== 'jump' && f.state !== 'fall' && f.state !== 'held') {
+      f.vy = (f.vy || 0) - 2200 * dt; f.y += f.vy * dt;
+      if (f.y <= 0) { f.y = 0; f.vy = 0; if (f.state === 'hit' || f.state === 'block') this.emit('land', { slot: f.slot }); }
+    } else if (f.y <= 0 && f.state !== 'fall') f.vy = 0;
+    if (f.state === 'held') {       // لو الماسك انقطعت حركته يتحرر الممسوك
+      const hb = this.f[1 - f.slot];
+      if (!(hb.state === 'attack' && hb.action && hb.action.spec && (hb.action.spec.special === 'grab' || hb.action.spec.special === 'hug'))) { f.state = 'idle'; f.held = null; f.animT = 0; }
+      return;
+    }
+    if (f.state === 'ko' || f.state === 'win') { f.guard = false; this.applyVx(f, dt, 9); return; }
+    if (f.hp <= 0 && f.state !== 'fall' && f.state !== 'ko' && f.state !== 'down') this.knockdown(f, -f.face, 1.2);
+
+    const away = f.face === 1 ? inp.left : inp.right;
+    const threat = o.state === 'attack' && Math.abs(o.x - f.x) < 360 || this.proj.some(p => p.owner !== f.slot && Math.abs(p.x - f.x) < 420 && (p.vx * (f.x - p.x)) > 0) || this.ents.some(e => e.owner !== f.slot && Math.abs(e.x - f.x) < 400);
+    const canGuard = !this.busy(f) && !f.air && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch');
+    f.guard = canGuard && (!!inp.down || (!!away && threat));
+    f.low = f.guard && !!inp.down;
+
+    switch (f.state) {
+      case 'idle': case 'walk': case 'crouch': case 'run': {
+        f.face = o.x >= f.x ? 1 : -1;
+        if (inp.pleft || inp.pright) {
+          const d = inp.pright ? 1 : -1;
+          if (f.tapDir === d && this.now - f.tapT < 0.28 && !inp.down && (this.phase === 'fight' || this.training)) {
+            f.tapDir = 0;
+            if (d === f.face) { f.state = 'run'; f.animT = 0; }
+            else if (!inp.analog) { f.state = 'backdash'; f.t = 0; f.invuln = 0.16; f.guard = false; this.emit('dash', { slot: f.slot }); break; }
+          } else { f.tapDir = d; f.tapT = this.now; }
+        }
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        if (this.freeze <= 0 && inp.up && !inp.down && f.state !== 'attack' && f.state !== 'jump') { f.runJump = f.state === 'run'; this.jump(f, jumpDir(inp)); }
+        if (f.state === 'attack' || f.state === 'jump') break;
+        const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+        if (inp.run && f.state !== 'run' && dx === f.face) { f.state = 'run'; f.animT = 0; }
+        if (inp.down) { if (f.state !== 'crouch') { f.animT = 0; } f.state = 'crouch'; f.walkDir = 0; this.applyVx(f, dt, 18); }
+        else if (f.state === 'run' && dx === f.face) { if (Math.abs(o.x - f.x) > 100) f.x = clamp(f.x + dx * 560 * dt, C.LEFT, C.RIGHT); else { f.state = 'idle'; f.animT = 0; } }
+        else if (dx) {
+          const fwd = dx === f.face, sp = fwd ? 275 : 225;
+          const nx = clamp(f.x + dx * sp * dt, C.LEFT, C.RIGHT);
+          if (Math.abs(nx - o.x) <= C.MAX_GAP || Math.abs(nx - o.x) < Math.abs(f.x - o.x)) f.x = nx;
+          if (f.state !== 'walk' || f.walkDir !== (fwd ? 1 : -1)) f.animT = 0; f.state = 'walk'; f.walkDir = fwd ? 1 : -1;
+        } else { if (f.state !== 'idle') f.animT = 0; f.state = 'idle'; f.walkDir = 0; this.applyVx(f, dt, 18); }
+        break;
+      }
+      case 'backdash': {
+        if (f.t < 0.40) { const nx = clamp(f.x - f.face * 520 * dt, C.LEFT, C.RIGHT); if (Math.abs(nx - o.x) <= C.MAX_GAP) f.x = nx; }
+        if (f.t >= 0.52) { f.state = 'idle'; f.animT = 0; }
+        break;
+      }
+      case 'attack': {
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        if (f.state !== 'attack') break;
+        this.runAction(f, o, f.action, dt);
+        this.applyVx(f, dt, 14);
+        break;
+      }
+      case 'jump': {
+        // الرسمة فيها القفز كامل (إزاحة داخل الخلية)، فهنا نحسب الارتفاع المنطقي بس للتصادم
+        f.jumpT += dt * JUMP_RATE;
+        const t = f.jumpT, t0 = 3 / 16, t1 = 13 / 16;
+        if (t > t0 && t < t1) { const k = (t - t0) / (t1 - t0); f.y = 4 * JUMP_H * k * (1 - k); } else f.y = 0;
+        if (f.jumpT > t0 + 0.02) f.x = clamp(f.x + f.jumpVx * dt, C.LEFT, C.RIGHT);
+        if (Math.abs(f.x - o.x) > C.MAX_GAP && Math.abs(f.x - o.x) > Math.abs(f.x - dt * f.jumpVx - o.x)) f.x -= f.jumpVx * dt;
+        if (f.airAtk) this.runAirAttack(f, o, dt);
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        if (f.jumpT >= 1) { f.y = 0; f.airAtk = null; f.state = 'land'; f.t = 0; this.emit('land', { slot: f.slot }); }
+        break;
+      }
+      case 'land': {
+        if (f.t >= 0.06) { f.state = 'idle'; f.animT = 0; this.runBuffer(f); }
+        this.applyVx(f, dt, 20); f.face = o.x >= f.x ? 1 : -1;
+        if (this.freeze <= 0) this.handlePress(f, inp);
+        break;
+      }
+      case 'hit': case 'block': {
+        f.stun -= dt; this.applyVx(f, dt, 10);
+        if (f.state === 'block' && inp.down) f.guard = true;
+        if (f.human && f.state === 'hit') { const b = inp.pup ? 'jump' : inp.pk ? (inp.down ? 'low' : 'kick') : inp.pl ? (inp.down ? 'heavy' : 'light') : null; if (b) f.buffer = { name: b, t: 0.25, dir: jumpDir(inp) }; }
+        if (f.stun <= 0) { f.state = 'idle'; f.animT = 0; this.runBuffer(f); }
+        break;
+      }
+      case 'fall': {
+        f.vy -= 2200 * dt; f.y += f.vy * dt; f.x = clamp(f.x + f.vx * dt, C.LEFT, C.RIGHT);
+        if (f.y <= 0 && f.vy < 0) { f.y = 0; f.vy = 0; f.vx *= 0.3; f.state = f.hp <= 0 ? 'ko' : 'down'; f.t = 0; this.shake = Math.max(this.shake, 6); this.emit('thud', { slot: f.slot }); this.addFx('dust', f.x, 4, { life: 0.5, sc: 1.2 }); }
+        break;
+      }
+      case 'down': {
+        this.applyVx(f, dt, 12);
+        if (f.t >= 0.7) { f.state = 'getup'; f.t = 0; f.invuln = 0.45; }
+        break;
+      }
+      case 'getup': {
+        if (f.t >= 0.42) { f.state = 'idle'; f.animT = 0; f.hits = 0; f.chain = 0; }
+        break;
+      }
+    }
+  }
+  applyVx(f, dt, damp) {
+    if (!f.vx) return;
+    f.x = clamp(f.x + f.vx * dt, C.LEFT, C.RIGHT);
+    f.vx *= Math.exp(-damp * dt); if (Math.abs(f.vx) < 8) f.vx = 0;
+  }
+  keepApart(dt) {
+    const a = this.f[0], b = this.f[1];
+    if (a.state === 'held' || b.state === 'held') return;
+    const d = b.x - a.x;
+    if (Math.abs(d) < 56 && a.y < 40 && b.y < 40 && !(a.action && a.action.veh) && !(b.action && b.action.veh)) {
+      const push = (56 - Math.abs(d)) / 2 * (d >= 0 ? 1 : -1);
+      a.x = clamp(a.x - push, C.LEFT, C.RIGHT); b.x = clamp(b.x + push, C.LEFT, C.RIGHT);
+    }
+  }
+
+  /* ---------- الكمبيوتر (مبني على منطق لعبة المجلس) ---------- */
+  specRange(id, name) {
+    const s = SH.SPEC[id][name];
+    if (s.special === 'nose') return 900; if (s.special === 'vehicle') return 650; if (s.special === 'wolves') return 700; if (s.special === 'grab') return 300;
+    if (s.special === 'skeleton') return 800; if (s.special === 'hug') return 240; if (s.special === 'ko') return s.aura; if (s.special === 'bite') return 330;
+    if (s.shots) return name === 'super' ? 800 : 650;
+    if (s.hits && s.hits.some(h => h.aura)) return 200;
+    if (s.hits && s.hits.every(h => h.reachFx) && s.hits.length === 1) return 200;
+    return 260;
+  }
+  aiInput(f, o, st, dt) {
+    const D = { easy: { react: 0.55, aggr: 0.45, block: 0.28, comboP: 0.15, superP: 0.35 }, normal: { react: 0.32, aggr: 0.7, block: 0.5, comboP: 0.26, superP: 0.6 }, hard: { react: 0.16, aggr: 0.95, block: 0.72, comboP: 0.34, superP: 0.85 } }[this.difficulty] || {};
+    const inp = Object.assign({}, IN0);
+    if (this.training || this.noAI) return inp;
+    const dist = Math.abs(o.x - f.x), dir = o.x >= f.x ? 1 : -1;
+    const walk = d => { if (d > 0) inp.right = 1; else inp.left = 1; };
+    st.t -= dt; st.guard -= dt;
+    if (st.guard <= 0 && o.state === 'attack' && dist < 330 && this.rand() < D.block * dt * 6) st.guard = 0.35 + this.rand() * 0.3;
+    const lowShot = this.proj.some(p => p.owner !== f.slot && (p.ground || p.h > 90 && p.y < 130 || p.floor) && Math.abs(p.x - f.x) < 330 && p.vx * (f.x - p.x) > 0);
+    if (lowShot && !f.air && !this.busy(f) && this.rand() < D.block * dt * 12) { inp.up = 1; inp.pup = 1; return inp; }
+    if (this.ents.some(e => e.owner !== f.slot && Math.abs(e.x - f.x) < 260) && !f.air && !this.busy(f) && this.rand() < D.block * dt * 6) { inp.up = 1; inp.pup = 1; return inp; }
+    if (st.guard > 0 && !f.air) { inp.down = 1; return inp; }
+    if (this.busy(f) || f.air) return inp;
+    if (st.hold > 0) { st.hold -= dt; if (st.plan === 'run') { walk(dir); inp.run = 1; if (dist < 200) st.hold = 0; } else if (st.plan === 'in') walk(dir); else if (st.plan === 'out') walk(-dir); return inp; }
+    if (st.t > 0) return inp;
+    st.t = D.react * (0.6 + this.rand() * 0.8);
+    const r = this.rand();
+    if (f.energy >= C.SUPER_COST && dist < this.specRange(f.id, 'super') * 0.9 && this.rand() < D.superP) { inp.ps = 1; return inp; }
+    if (SH.SPEC[f.id].combo2 && dist < 230 && dist > 90 && this.rand() < D.comboP * 0.7) { inp.pc2 = 1; return inp; }
+    const cr = this.specRange(f.id, 'combo');
+    if (dist < cr && dist > (cr > 400 ? 260 : 120) && r < D.comboP) { inp.pl = 1; inp.pk = 1; return inp; }
+    if (dist < 175) {
+      if (r < D.aggr * 0.75) { const v = this.rand(); if (v < 0.4) inp.pl = 1; else if (v < 0.62) inp.pk = 1; else if (v < 0.76) { inp.down = 1; inp.pk = 1; } else { inp.down = 1; inp.pl = 1; } }
+      else if (r < 0.9) { st.plan = 'out'; st.hold = 0.25 + this.rand() * 0.3; }
+      else { inp.up = 1; inp.pup = 1; if (this.rand() < 0.5) inp.right = 1; }
+      return inp;
+    }
+    if (dist > 520 && this.rand() < 0.5) { st.plan = 'run'; st.hold = 0.5 + this.rand() * 0.4; return inp; }
+    st.plan = this.rand() < D.aggr ? 'in' : 'out'; st.hold = 0.3 + this.rand() * 0.5;
+    return inp;
+  }
+
+  /* ---------- الخطوة الرئيسية ---------- */
+  step(dt, inputs) {
+    this.now += dt; this.pt += dt;
+    this.updateFx(dt);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
+    if (this.hitstop > 0) { this.hitstop -= dt; return; }
+    if (this.freeze > 0) { this.freeze -= dt; this.f.forEach((p, i) => { p.animT += 0; }); if (this.freeze > 0) return; }
+    // مراحل الجولة
+    if (this.phase === 'ready') { if (this.pt >= 1.7) { this.phase = 'go'; this.pt = 0; this.emit('fight'); } }
+    else if (this.phase === 'go') { if (this.pt >= 0.7) { this.phase = 'fight'; this.pt = 0; } }
+    const fighting = this.phase === 'fight' || this.phase === 'go' || this.training;
+    const inp = [0, 1].map(i => {
+      const f = this.f[i];
+      if (!fighting) return IN0;
+      if (f.human) return inputs[i] || IN0;
+      return this.aiInput(f, this.f[1 - i], this.ai[i], dt);
+    });
+    this.f.forEach((f, i) => this.updateFighter(f, this.f[1 - i], inp[i], dt));
+    this.keepApart(dt);
+    this.updateProj(dt); this.updateEnts(dt);
+    // تدريب: يعيد الصحة
+    if (this.training && !this.noRevive) { this.f.forEach(f => { if (f.state === 'idle' && f.hp < 100) f.hp = Math.min(100, f.hp + 30 * dt); if (f.state === 'ko' || f.hp <= 0 && f.state === 'down') { f.hp = 100; f.state = 'idle'; } if (f.state === 'idle' || f.state === 'walk') f.energy = Math.min(100, f.energy + 10 * dt); }); }
+    // الكاميرا
+    const mid = (this.f[0].x + this.f[1].x) / 2;
+    const tc = clamp(mid - C.W / 2, 0, C.WORLD - C.W);
+    this.cam += (tc - this.cam) * Math.min(1, dt * 9);
+    // قيود الشاشة
+    const lo = this.cam + C.EDGE, hi = this.cam + C.W - C.EDGE;
+    this.f.forEach(f => { if (f.state !== 'held' && !(f.action && f.action.spec && f.action.spec.special === 'vehicle')) f.x = clamp(f.x, Math.max(C.LEFT, lo - 40), Math.min(C.RIGHT, hi + 40)); });
+    // نهاية الجولة
+    if (this.phase === 'fight' && !this.training) {
+      this.timer -= dt;
+      const dead = this.f.findIndex(f => f.hp <= 0);
+      if (dead >= 0 || this.timer <= 0) this.endRound(dead);
+    } else if (this.phase === 'roundover') {
+      if (this.pt >= 3.2) { if (this.winner >= 0) { this.phase = 'over'; this.pt = 0; this.emit('over', { winner: this.winner }); } else this.startRound(); }
+    }
+  }
+  endRound(dead) {
+    let w = -1;
+    if (dead >= 0) w = 1 - dead;
+    if (dead >= 0 && this.f[0].hp <= 0 && this.f[1].hp <= 0) w = -1;
+    if (dead < 0) { const a = this.f[0].hp, b = this.f[1].hp; w = a === b ? -1 : a > b ? 0 : 1; }
+    this.phase = 'roundover'; this.pt = 0; this.roundWinner = w;
+    if (w >= 0) { this.score[w]++; this.f[w].perfect = this.f[w].hp >= 100; }
+    this.emit('ko', { winner: w, time: dead < 0 });
+    if (w >= 0 && this.score[w] >= this.winsNeeded) this.winner = w;
+    this.f.forEach((f, i) => { if (i === w && f.hp > 0) { f.action = null; f.state = 'win'; f.t = 0; } });
+  }
+  updateFx(dt) {
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const e = this.fx[i]; e.t += dt;
+      if (e.vx) e.x += e.vx * dt; if (e.vy) { e.y += e.vy * dt; if (e.g) e.vy -= e.g * dt; }
+      if (e.t >= e.life) this.fx.splice(i, 1);
+    }
+    // حرارة وحرق على المصاب
+    this.f.forEach(f => {
+      if (f.burn > 0 && this.rand() < 0.6) this.addFx('ember', f.x + (this.rand() - 0.5) * 60, f.y + 80 + this.rand() * 180, { life: 0.5, vx: (this.rand() - 0.5) * 40, vy: 80 + this.rand() * 100, col: this.rand() < 0.5 ? '#ffb02e' : '#ff5a1e' });
+      if (f.hot > 0 && this.rand() < 0.5) this.addFx('steam', f.x + (this.rand() - 0.5) * 50, f.y + 200 + this.rand() * 60, { life: 0.8, vy: 70, vx: (this.rand() - 0.5) * 20 });
+    });
+  }
+}
+function spec32(a) { return a.spec.dmg || 32; }
+
+root.SH.Match = Match; root.SH.Fighter = Fighter; root.SH.NOSE_LEN = NOSE_LEN; root.SH.IN0 = IN0;
+root.SH.HALF = HALF;
+if (typeof module !== 'undefined') module.exports = root.SH;
+})(typeof window !== 'undefined' ? window : globalThis);
