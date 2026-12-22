@@ -210,6 +210,10 @@ class Match {
       big: !!spec.big, ball: !!spec.ball, dust: !!spec.dust, fxn: spec.fx, hitSet: {}, sp: spec.spr, seed: this.rand() * 6.28
     };
     if (p.floor) { p.y = (p.h) / 2 + 4; }
+    if (spec.range) p.limit = f.x + face * spec.range;
+    if (spec.push) p.push = spec.push;
+    // الخصم ملاصق: المقذوف يطلع من عنده بدل ما يعدّيه (الشخصيات 19–30)
+    if (+f.id >= 19) { const o = this.f[1 - f.slot], d = (o.x - f.x) * face; if (d > -20 && d < mx * S) p.x = o.x; }
     this.proj.push(p);
     if (spec.muz) this.addFx('img', p.x, p.y, { src: 'img/fx/13_muzzle_flash.png', w: 96, life: 0.12, face, fade: 1 });
     if (spec.fx) this.emit('sfx', { s: spec.fx, slot: f.slot });
@@ -220,7 +224,7 @@ class Match {
       const p = this.proj[i]; if (!p) continue; p.age += dt;     // الضربة الأخيرة للشيخ صالح تمسح المقذوفات أثناء اللفة
       p.x += p.vx * dt;
       if (p.g) { p.vy += p.g * dt; p.y -= p.vy * dt; }
-      let dead = p.age > p.life || p.x < -200 || p.x > C.WORLD + 200;
+      let dead = p.age > p.life || p.x < -200 || p.x > C.WORLD + 200 || p.limit != null && (p.x - p.limit) * p.face > 0;
       if (p.g && p.y <= 6) { dead = true; this.addFx('dust', p.x, 4, { life: 0.4, sc: 1 }); }
       if (p.burn && this.rand() < 0.9) this.addFx('ember', p.x - p.face * 30, p.y + (this.rand() - 0.5) * 30, { life: 0.5, vx: -p.face * (60 + this.rand() * 120), vy: 40 + this.rand() * 90, col: p.glow || (this.rand() < 0.5 ? '#ffb02e' : '#ff5a1e') });
       if (p.drip && this.rand() < 0.7) this.addFx('drop', p.x, p.y + 10, { life: 0.5, vx: (this.rand() - 0.5) * 80, vy: 20, col: '#d08a3a' });
@@ -232,7 +236,7 @@ class Match {
           const ok = Math.abs(p.x - t.x) < HALF + p.w * 0.5 && p.y + p.h * 0.4 > lo && p.y - p.h * 0.4 < hi && !(p.ground && t.y > 130);
           if (ok) {
             p.hitSet[t.slot] = true;
-            const r = { dmg: p.dmg, push: p.big ? 60 : 36, stun: 0.4, kd: p.kd, special: true, sfx: p.hit === 'big' ? 'big' : 'light', burn: p.burn, hy: p.y, col: p.glow };
+            const r = { dmg: p.dmg, push: p.push || (p.big ? 60 : 36), stun: 0.4, kd: p.kd, special: true, sfx: p.hit === 'big' ? 'big' : 'light', burn: p.burn, hy: p.y, col: p.glow };
             this.strike(att, t, r);
             if (p.burn) { for (let k = 0; k < 14; k++) this.addFx('ember', p.x, p.y, { life: 0.7, vx: (this.rand() - 0.5) * 360, vy: 120 + this.rand() * 260, col: p.glow || (this.rand() < 0.5 ? '#ffd23f' : '#ff5a1e') }); this.addFx('ring', p.x, p.y, { life: 0.4, sc: 1.4, col: p.glow || '#ff8a3d' }); this.emit('sfx', { s: 'boom', slot: att.slot }); }
             if (p.ball) this.addFx('ballboom', p.x, p.y, { life: 0.35, sc: 1 });
@@ -302,7 +306,7 @@ class Match {
     // حركة أمامية (ركض داخل الحركة)
     if (spec.run && spec.special !== 'vehicle') {
       const [r0, r1, v] = spec.run;
-      if (fr >= r0 && fr <= r1 && Math.abs(o.x - f.x) > 90) f.x = clamp(f.x + face * v * dt, C.LEFT, C.RIGHT);
+      if (fr >= r0 && fr <= r1 && (v < 0 || Math.abs(o.x - f.x) > 90)) f.x = clamp(f.x + face * v * dt, C.LEFT, C.RIGHT);
     }
     // مقذوفات
     if (spec.shots) spec.shots.forEach((sh, i) => { if (!a.ev['s' + i] && fr >= sh.f) { a.ev['s' + i] = 1; this.spawnProj(f, sh, a); } });
@@ -335,6 +339,7 @@ class Match {
       case 'ko': this.runKO(f, o, a, fr, dt); break;
       case 'bolt': this.runBolt(f, o, a, fr, dt); break;
       case 'meteors': this.runMeteors(f, o, a, fr, dt); break;
+      case 'summon': this.runSummon(f, o, a, fr, dt); break;
     }
   }
   specialFx(f, o, a, fr, dt) {
@@ -509,11 +514,52 @@ class Match {
     const dist = (o.x - x0) * face;
     if (!a.done.hit && this.vulnerable(o) && (o.x - f.x) * face > -20 && dist - HALF <= len && o.y <= h0 + 10 && o.y + o.h >= h0 - 20) {
       a.done.hit = true;
-      this.strike(f, o, { dmg: spec.dmg, push: 70, stun: 0.5, kd: false, special: true, sfx: 'big', shake: 5, hy: h0 });
-      this.addFx('spark', o.x - face * 10, h0, { life: 0.3, sc: 1.2, col: '#7fd4ff' });
+      this.strike(f, o, { dmg: spec.dmg, push: 70, stun: 0.5, kd: !!spec.kd, special: true, sfx: 'big', shake: 5, hy: h0 });
+      this.addFx('spark', o.x - face * 10, h0, { life: 0.3, sc: 1.2, col: spec.style ? '#ff5a5a' : '#7fd4ff' });
     }
-    if (a.done.hit) len = Math.max(0, (o.x - x0) * face);
-    a.bolt = { x0, h0, len, face };
+    if (a.done.hit && !spec.style) len = Math.max(0, (o.x - x0) * face);
+    a.bolt = { x0, h0, len, face, style: spec.style };
+  }
+  /* استدعاء: مساعد أحمد الحمادي (المرحوم) وروبوت بابا جابر */
+  runSummon(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face;
+    if (a.ev.sum || fr < spec.at) return;
+    a.ev.sum = 1;
+    this.ents.push({ type: 'summon', owner: f.slot, face, x: clamp(f.x - face * 30, C.LEFT - 80, C.RIGHT + 80), x0: f.x, y: 0, t: 0, st: 'run', cfg: spec.summon, hits: 0 });
+    this.emit('sfx', { s: spec.summon.kind === 'robot' ? 'robot' : 'swing', slot: f.slot });
+  }
+  updateSummon(e, i, att, tgt, dt) {
+    const c = e.cfg, dist = (tgt.x - e.x) * e.face;
+    const gone = () => this.ents.splice(i, 1);
+    if (e.st === 'run') {
+      e.x += e.face * c.speed * dt;
+      const off = e.x < C.LEFT - 140 || e.x > C.RIGHT + 140;
+      const touch = !e.hits && this.vulnerable(tgt) && tgt.y < 130 && dist <= c.reach && dist > -60;
+      if (touch) { e.st = c.kind === 'robot' ? 'bash' : 'jump'; e.t = 0; e.jx = e.x; }
+      else if (c.kind === 'robot' && (off || (e.x - e.x0) * e.face > 1000)) { e.st = 'parts'; e.t = 0; e.x = clamp(e.x, C.LEFT, C.RIGHT); }
+      else if (off) gone();
+    } else if (e.st === 'bash') {          // صدمة الكتف ثم يتفكك
+      if (!e.hits) {
+        e.hits = 1;
+        this.strike(att, tgt, { dmg: c.dmg[0], push: 110, stun: 0.5, kd: true, special: true, sfx: 'big', launch: 1.45, shake: 9, hy: 150 });
+        this.emit('sfx', { s: 'iron_hit', slot: e.owner }); this.addFx('boom', e.x + e.face * 90, 140, { life: 0.45, sc: 1.2 });
+      }
+      if (e.t > 0.28) { e.st = 'parts'; e.t = 0; this.emit('sfx', { s: 'iron_slam', slot: e.owner }); }
+    } else if (e.st === 'parts') {
+      if (e.t > 0.55) gone();
+    } else if (e.st === 'jump') {          // قفزة قصيرة لين يوصل الخصم
+      const k = Math.min(1, e.t / 0.22), to = tgt.x - e.face * 100;
+      e.x = e.jx + (to - e.jx) * k; e.y = Math.sin(k * Math.PI) * 60;
+      if (k >= 1) { e.st = 'punch'; e.t = 0; e.y = 0; }
+    } else if (e.st === 'punch') {         // بوكسين
+      const n = e.t < 0.24 ? 1 : 2;
+      if (e.hits < n) {
+        e.hits = n;
+        this.strike(att, tgt, { dmg: c.dmg[n - 1], push: n === 2 ? 90 : 14, stun: 0.45, kd: n === 2, special: true, sfx: n === 2 ? 'big' : 'light', shake: 4, hy: 190 });
+      }
+      if (e.t < 0.24) e.x += (tgt.x - e.face * 100 - e.x) * Math.min(1, dt * 14);
+      if (e.t > 0.5) { e.st = 'run'; e.t = 0; }
+    }
   }
   /* نيازك علي غريب (ستيم ديك) */
   runMeteors(f, o, a, fr, dt) {
@@ -534,7 +580,8 @@ class Match {
   updateEnts(dt) {
     for (let i = this.ents.length - 1; i >= 0; i--) {
       const e = this.ents[i]; if (!e) continue; const att = this.f[e.owner], tgt = this.f[1 - e.owner]; e.t += dt;
-      if (e.type === 'meteor') {
+      if (e.type === 'summon') this.updateSummon(e, i, att, tgt, dt);
+      else if (e.type === 'meteor') {
         if (e.st === 'fall') {
           e.y -= e.speed * dt; e.x = e.tx - e.face * Math.max(0, e.y) * 0.28;
           if (e.y <= 0) {
@@ -704,6 +751,7 @@ class Match {
   /* ---------- الكمبيوتر (مبني على منطق لعبة المجلس) ---------- */
   specRange(id, name) {
     const s = SH.SPEC[id][name];
+    if (s.ai) return s.ai;
     if (s.special === 'nose') return 900; if (s.special === 'vehicle') return 650; if (s.special === 'wolves') return 700; if (s.special === 'grab') return 300;
     if (s.special === 'skeleton') return 800; if (s.special === 'bolt') return 720; if (s.special === 'meteors') return 850; if (s.special === 'hug') return 240; if (s.special === 'ko') return s.aura; if (s.special === 'bite') return 330;
     if (s.shots) return name === 'super' ? 800 : 650;

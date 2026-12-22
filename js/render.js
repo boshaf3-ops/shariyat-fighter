@@ -11,7 +11,8 @@ function img(path) {
 SH.img = img;
 SH.sheetPath = key => 'img/chars/' + key + '.png';
 /* كل ملفات المقاتل (التحريكات وطبقات المؤثرات) */
-SH.pathsFor = id => Object.keys(BB).filter(k => k.startsWith(id + '_')).map(SH.sheetPath);
+SH.pathsFor = id => Object.keys(BB).filter(k => k.startsWith(id + '_')).map(SH.sheetPath).concat(SH.fxFor(id));
+SH.fxFor = id => +id < 19 ? [] : [...new Set(JSON.stringify(SH.SPEC[id]).match(/img\/fx\/[\w]+\.png/g) || [])];
 SH.COMMON = ['img/fx/tools_sheet.png', 'img/fx/11_skeleton_sheet.png', 'img/fx/15_ball_wolf_sprites.png', 'img/fx/10_sandal_sheet.png', 'img/fx/04_dallah_projectile.png', 'img/fx/03_nose_shaft.png', 'img/fx/03_nose_tip.png',
   'img/fx/18_meteor.png', 'img/fx/18_impact.png', 'img/fx/01_bubbles.png', 'img/fx/01_bubble_burst.png', 'img/fx/10_fingernail.png', 'img/fx/13_red_button.png', 'img/fx/13_muzzle_flash.png', 'img/fx/13_arcade_shot.png', 'img/fx/12_gold_arc.png', 'img/fx/15_flaming_ball.png', 'img/fx/15_fire_spiral_segment.png', 'img/fx/16_blue_gold_sparks.png', 'img/fx/17_cushion_spin.png'];
 SH.preload = function (paths, onprog) {
@@ -83,7 +84,12 @@ class Renderer {
     if (spr.wobble) rot = Math.sin(t * 10) * 0.08;
     if (spr.kind === 'tools') { const b = BB['@tools_sheet'].bb[spr.cell], i = spr.cell; const org = [(i % 4) * 384, Math.floor(i / 4) * 256]; this.crop('img/fx/tools_sheet.png', [b[0] + org[0], b[1] + org[1], b[2] + org[0], b[3] + org[1]], x, y, spr.w, face, rot, false); }
     else if (spr.kind === 'cells') { const meta = BB[spr.key], c = Math.floor(t * spr.rate) % spr.n, b = meta.bb[c]; if (!b) return; const org = [(c % 4) * 384, Math.floor(c / 4) * 256]; this.crop(spr.src, [b[0] + org[0], b[1] + org[1], b[2] + org[0], b[3] + org[1]], x, y, spr.w, face, 0, true); }
-    else if (spr.kind === 'img') { const im = img(spr.src); this.crop(spr.src, [0, 0, im.naturalWidth || 1, im.naturalHeight || 1], x, y, spr.w, face, rot, false); }
+    else if (spr.kind === 'img') {
+      const im = img(spr.src); let w = spr.w;
+      if (spr.grow) w *= spr.grow[0] + (spr.grow[1] - spr.grow[0]) * Math.min(1, Math.abs(p.x - p.x0) / spr.grow[2]);
+      if (spr.orbit) { const a = t * spr.orbit[1] + spr.orbit[2]; x += Math.cos(a) * spr.orbit[0] * face; y += Math.sin(a) * spr.orbit[0]; }
+      this.crop(spr.src, [0, 0, im.naturalWidth || 1, im.naturalHeight || 1], x, y, w, face, rot, false);
+    }
     else if (spr.kind === 'fx') {
       const meta = BB[spr.key], k = spr.frames[Math.floor(t * 14) % spr.frames.length], b = meta.bb[k - 1] || meta.bb[spr.frames[0] - 1]; if (!b) return;
       const i = k - 1, org = [(i % 4) * meta.cw, Math.floor(i / 4) * meta.ch];
@@ -256,6 +262,7 @@ class Renderer {
 
   drawEnt(m, e, cam) {
     const X = e.x - cam, Yb = C.FLOOR - (e.y || 0);
+    if (e.type === 'summon') return this.drawSummon(e, cam);
     if (e.type === 'meteor') {
       const X = e.x - cam, Y = C.FLOOR - e.y;
       if (e.st === 'fall') {
@@ -323,6 +330,7 @@ class Renderer {
   drawBolt(b, cam) {
     const ctx = this.ctx, X = b.x0 - cam, Y = C.FLOOR - b.h0, f = b.face, len = b.len;
     if (len < 8) return;
+    if (b.style) return this.drawRay(b, X, Y);
     let s = Math.floor(this.t * 24) * 7919 + 13;
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const n = Math.max(2, Math.round(len / 34)), pts = [[X, Y]];
@@ -334,6 +342,31 @@ class Renderer {
     ctx.save(); ctx.lineJoin = 'miter';
     [[14, '#2f5fe8'], [8, '#7fd4ff'], [3, '#ffffff']].forEach(([w, col]) => { ctx.strokeStyle = col; ctx.lineWidth = w; path(pts); ctx.lineWidth = w * 0.5; branches.forEach(path); });
     ctx.restore();
+  }
+
+  /* ليزر أحمر متموّج (بطاقة علي رمضان) وشعاع القناع (مروان) */
+  drawRay(b, X, Y) {
+    const ctx = this.ctx, f = b.face, len = b.len, thick = b.style === 'visor' ? 1.5 : 1;
+    this.glow(X, Y, 60 * thick, '#ff2a2a', 0.85); this.glow(X + f * len, Y, 80 * thick, '#ff5a5a', 0.9);
+    ctx.save(); ctx.lineCap = 'round';
+    [[16, 'rgba(255,30,30,.45)'], [8, '#ff2b2b'], [3, '#ffe3e3']].forEach(([w, col]) => {
+      ctx.strokeStyle = col; ctx.lineWidth = w * thick; ctx.beginPath();
+      for (let d = 0; d <= len; d += 8) { const yy = Y + Math.sin(d * 0.085 - this.t * 38) * 5 * thick; d ? ctx.lineTo(X + f * d, yy) : ctx.moveTo(X, yy); }
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  /* مساعد/روبوت مستدعى: رسمة مقصوصة من لوح السوبر */
+  drawSummon(e, cam) {
+    const c = e.cfg;
+    let s = c.run[Math.floor(e.t * (c.kind === 'robot' ? 9 : 11)) % c.run.length], a = 1, y = e.y || 0;
+    if (e.st === 'bash') s = c.bash;
+    else if (e.st === 'jump') s = c.jump;
+    else if (e.st === 'punch') s = c.punch[e.t < 0.24 ? 0 : 1];
+    else if (e.st === 'parts') { s = c.parts[Math.min(2, Math.floor(e.t / 0.16))]; a = e.t > 0.4 ? Math.max(0, 1 - (e.t - 0.4) / 0.15) : 1; y = Math.max(0, 80 - e.t * 260); }
+    const im = img(s[0]); if (!im.complete || !im.naturalWidth) return;
+    this.crop(s[0], [0, 0, im.naturalWidth, im.naturalHeight], e.x - cam, C.FLOOR - y - s[2] / 2, s[1], e.face, 0, false, a);
   }
 
   drawDebug(m, cam) {
