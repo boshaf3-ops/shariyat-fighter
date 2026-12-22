@@ -1,4 +1,4 @@
-/* الشرعيات فايتر — الألوان: أخضر وأصفر */
+/* المعهد فايتر (ALMAHAD FIGHTER) — الألوان: أخضر وأصفر */
 @font-face { font-family: 'Cairo'; src: url('../fonts/cairo.ttf'); font-weight: 200 1000; }
 :root {
   --g0: #031a0b; --g1: #06300f; --g2: #0b4a1b; --g3: #14802d; --g4: #1fb043; --y1: #ffe14d; --y2: #ffc61a; --y3: #c98f00;
@@ -37,15 +37,15 @@ h2, h3, p { margin: 0; }
 /* ---------- العنوان ---------- */
 #loadBox { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 35%, #0e5a22, #021008 75%); gap: 18px; }
 .logo, #logoBig { display: flex; flex-direction: column; align-items: center; line-height: .95; }
-.logo span, #logoBig span { font-size: 108px; font-weight: 1000; color: var(--y1); text-shadow: 0 6px 0 #8a5d00, 0 12px 0 #3d2900, 0 0 50px rgba(255,214,60,.5); }
-.logo b, #logoBig b { font-size: 150px; font-weight: 1000; color: #3de06a; text-shadow: 0 6px 0 #0a5a1c, 0 12px 0 #03280c, 0 0 60px rgba(61,224,106,.55); margin-top: -6px; }
-.logo small, #logoBig small { font-size: 26px; letter-spacing: 12px; color: var(--y1); margin-top: 6px; font-weight: 700; opacity: .9; }
+.logo i, #logoBig i, .logo em, #logoBig em { font-style: normal; } .logo span, #logoBig span { display: flex; align-items: center; justify-content: center; }
+.logo span { font-size: 54px; font-weight: 1000; letter-spacing: 2px; gap: 18px; color: #fff; text-shadow: 0 4px 0 #0a5a1c, 0 8px 0 #03280c; }
+.logo b { font-size: 150px; font-weight: 1000; line-height: 1.05; color: #ff5a2e; text-shadow: 0 6px 0 #8c0f14, 0 12px 0 #3a0508, 0 0 50px rgba(255,120,60,.45); }
+.logo em { font-size: 132px; font-weight: 1000; line-height: 1; margin-top: 12px; color: var(--y1); text-shadow: 0 6px 0 #8a5d00, 0 12px 0 #3d2900, 0 0 50px rgba(255,214,60,.5); margin-bottom: 14px; }
 .lbar { width: 420px; height: 16px; border-radius: 10px; background: #02150a; border: 2px solid var(--y2); overflow: hidden; }
 .lbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #1fb043, #ffe14d); transition: width .1s; }
 #loadTxt { font-size: 20px; color: #bfe8c8; }
-#logoBig { position: absolute; top: 40px; left: 0; right: 0; animation: slam .55s cubic-bezier(.2,1.6,.4,1) both; }
+#logoBig { position: absolute; top: 40px; left: 0; right: 0; }
 @keyframes slam { 0% { transform: scale(3.4); opacity: 0; } 70% { transform: scale(.94); opacity: 1; } 100% { transform: scale(1); } }
-#logoBig.small span { font-size: 86px; } #logoBig.small b { font-size: 118px; }
 #pressAny { position: absolute; bottom: 90px; font-size: 34px; font-weight: 800; color: var(--y1); text-shadow: 0 3px 0 #000, 0 0 20px rgba(255,214,60,.6); animation: blink 1.1s infinite; }
 @keyframes blink { 50% { opacity: .25; } }
 .tpanel { position: absolute; bottom: 60px; display: flex; flex-direction: column; align-items: center; gap: 16px; animation: rise .35s ease both; }
@@ -146,14 +146,19 @@ h2, h3, p { margin: 0; }
 .bar { position: relative; height: 26px; background: #020e06; border: 3px solid #fff3a6; border-radius: 8px; overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,.5); }
 .bar i, .bar u { position: absolute; top: 0; bottom: 0; left: 0; transition: width .08s linear; }
 .side.r .bar i, .side.r .bar u { left: auto; right: 0; }
-.hp i { background: linear-gradient(#5dff7e, #1fb043 60%, #0f7a2a); z-index: 2; } .hp u { background: #ffd23f; transition: width .6s .35s ease; z-index: 1; }
-.hp.low i { background: linear-gradient(#ff7a5a, #e0301a); }
+/* الدم 3 طبقات: اللون الحالي فوق، والخلفية هي الطبقة اللي تحته */
+.hp i { background: linear-gradient(#5dff7e, #1fb043 60%, #0f7a2a); z-index: 2; } .hp u { background: #fff; opacity: .85; transition: width .6s .35s ease; z-index: 1; }
+.hp[data-l="3"] { background: linear-gradient(#ffe873, #f2b705 60%, #b57f00); }
+.hp[data-l="2"] { background: linear-gradient(#ff7a5a, #d92a16 60%, #8d1408); } .hp[data-l="2"] i { background: linear-gradient(#fff08a, #ffc812 60%, #c98f00); }
+.hp[data-l="1"] { background: #1c0504; } .hp[data-l="1"] i { background: linear-gradient(#ff8a6a, #e8321a 60%, #9c170a); }
+.hp.brk { animation: hpbrk .5s ease-out; } @keyframes hpbrk { 0% { box-shadow: 0 0 0 4px #fff, 0 0 26px 8px #ffe14d; filter: brightness(2.2); } 100% { box-shadow: 0 3px 0 rgba(0,0,0,.5); filter: none; } }
+.hp.low i { animation: pulse .35s infinite alternate; }
 .bar.en { height: 16px; margin-top: 6px; border-width: 2px; } .en i { background: linear-gradient(#8fe6ff, #2a9bff); } .en.full i { background: linear-gradient(#fff3a6, #ffb02e); animation: pulse .5s infinite alternate; }
 @keyframes pulse { to { filter: brightness(1.5); } }
 .bar.en em { position: absolute; inset: 0; font-style: normal; font-size: 12px; font-weight: 900; text-align: center; line-height: 12px; color: #fff; text-shadow: 0 1px 2px #000; z-index: 3; opacity: .85; }
-.bar.en s { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff3a6; left: 75%; z-index: 3; }
-.side.r .bar.en s { left: auto; right: 75%; }
+.bar.en.done { opacity: .55; }
 #timer { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 92px; height: 74px; text-align: center; font-size: 58px; font-weight: 1000; line-height: 74px; color: var(--y1); background: linear-gradient(#0b4a1b, #04200c); border: 4px solid var(--y2); border-radius: 16px; text-shadow: 0 4px 0 #5a3d00; }
+#timer.wide { font-size: 44px; }
 .hits { position: absolute; top: 150px; font-size: 54px; font-weight: 1000; color: var(--y1); text-shadow: 0 4px 0 #6a4a00, 0 0 20px rgba(255,214,60,.6); opacity: 0; left: 40px; text-align: left; }
 .hits.r { left: auto; right: 40px; text-align: right; }
 .hits.show { animation: hitpop .9s both; } @keyframes hitpop { 0% { transform: scale(1.6); opacity: 1; } 15% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -163,10 +168,8 @@ h2, h3, p { margin: 0; }
 #banner.show { animation: bannerIn 1.25s both; } #banner.keep { opacity: 1; animation: none; }
 @keyframes bannerIn { 0% { transform: scale(3); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
 #banner small { display: block; font-size: 40px; color: #fff; text-shadow: 0 3px 0 #000; }
-#superBanner { position: absolute; left: 0; right: 0; top: 120px; text-align: center; pointer-events: none; opacity: 0; }
-#superBanner b { display: inline-block; font-size: 62px; font-weight: 1000; padding: 4px 44px; color: #fff; background: linear-gradient(90deg, rgba(0,0,0,0), rgba(6,90,28,.92) 20%, rgba(6,90,28,.92) 80%, rgba(0,0,0,0)); text-shadow: 0 4px 0 #000, 0 0 24px var(--c, #ffe14d); }
-#superBanner small { display: block; font-size: 22px; letter-spacing: 8px; color: var(--y1); font-weight: 900; }
-#superBanner.show { animation: sbIn .7s both; } @keyframes sbIn { 0% { transform: translateX(-120px); opacity: 0; } 20% { transform: none; opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+/* لقطة الوجه قبل السوبر: تختفي أشرطة الصحة والأزرار لحظتها */
+#hud, #touch { transition: opacity .12s; } #hud.cut { opacity: 0; } #touch.cut { opacity: .12; }
 #flashOv { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 #flashOv.on { animation: fl .45s both; } @keyframes fl { 0% { opacity: .9; } 100% { opacity: 0; } }
 
@@ -179,17 +182,28 @@ h2, h3, p { margin: 0; }
 #tbtns .b-s { right: 94px; top: 0; } #tbtns .b-l { right: 188px; top: 54px; } #tbtns .b-k { right: 94px; top: 108px; } #tbtns .b-k2 { right: 0; top: 54px; }
 #tbtns button.down { background: rgba(255,225,77,.7); color: #1b3d00; }
 
-/* صفحة العنوان بعد المقدمة: خلفية بيضاء بخطوط سوداء وحمراء، فالشعار يحتاج حدود سوداء */
-#s-title.burst #logoBig { top: 96px; isolation: isolate; }
-#s-title.burst #logoBig span, #s-title.burst #logoBig b { position: relative; color: #111; paint-order: stroke fill; }
-#s-title.burst #logoBig span { -webkit-text-stroke: 10px #111; text-shadow: 0.5px 1px 0 #b36b00, 1.0px 2px 0 #b36b00, 1.5px 3px 0 #b36b00, 2.0px 4px 0 #b36b00, 2.5px 5px 0 #b36b00, 3.0px 6px 0 #7a4400, 3.5px 7px 0 #7a4400, 4.0px 8px 0 #7a4400, 4.5px 9px 0 #3d2200, 5.0px 10px 0 #3d2200, 5.5px 11px 0 #3d2200, 6.0px 12px 0 #3d2200, 8px 20px 0 #111, 0 26px 30px rgba(0,0,0,.55); }
-#s-title.burst #logoBig b { font-size: 172px; -webkit-text-stroke: 13px #111; margin-top: -2px; transform: perspective(700px) rotateX(14deg); transform-origin: 50% 100%;
-  text-shadow: 0.6px 1px 0 #a30d14, 1.2px 2px 0 #a30d14, 1.8px 3px 0 #a30d14, 2.4px 4px 0 #a30d14, 3.0px 5px 0 #a30d14, 3.6px 6px 0 #a30d14, 4.2px 7px 0 #a30d14, 4.8px 8px 0 #a30d14, 5.4px 9px 0 #6b070c, 6.0px 10px 0 #6b070c, 6.6px 11px 0 #6b070c, 7.2px 12px 0 #6b070c, 7.8px 13px 0 #6b070c, 8.4px 14px 0 #2e0306, 9.0px 15px 0 #2e0306, 9.6px 16px 0 #2e0306, 10.2px 17px 0 #2e0306, 10.8px 18px 0 #2e0306, 12px 26px 0 #111, 0 34px 40px rgba(0,0,0,.65), 0 0 70px rgba(255,90,30,.5); }
-/* طبقة التعبئة: تدرّج لوني + لمعة تمر على الحروف */
-#s-title.burst #logoBig span::after, #s-title.burst #logoBig b::after { content: attr(data-t); position: absolute; inset: 0; -webkit-text-stroke: 0; text-shadow: none; color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-repeat: no-repeat; background-size: 260% 100%, 100% 100%; background-position: 160% 0, 0 0; animation: shine 3.2s ease-in-out 1s infinite; }
-#s-title.burst #logoBig span::after { background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), linear-gradient(180deg, #fff7b8 0%, #ffe14d 38%, #ffb400 70%, #d98200 100%); }
-#s-title.burst #logoBig b::after { background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), linear-gradient(180deg, #fff1a0 0%, #ff9a2e 28%, #f0261f 62%, #b50d17 100%); animation-delay: 1.35s; }
+/* الشعار: ALMAHAD FIGHTER أصغر فوق، و«المعهد» ثم «فايتر» كبار بالنص. كل قطعة حدودها سودا وسماكتها 3D، والتعبئة تدرّج فوقها لمعة تمر */
+#s-title.burst #logoBig { top: 14px; isolation: isolate; }
+#s-title.burst #tMenu { bottom: 24px; gap: 14px; }
+#s-title.burst #logoBig > *, #s-title.burst #logoBig i { position: relative; }
+#s-title.burst #logoBig b, #s-title.burst #logoBig i, #s-title.burst #logoBig em { color: #111; paint-order: stroke fill; font-weight: 1000; }
+#s-title.burst #logoBig span { font-size: 56px; line-height: 1; height: 66px; gap: 20px; letter-spacing: 4px; transform: skewX(-7deg); z-index: 4; }
+#s-title.burst #logoBig i { display: inline-block; white-space: pre; -webkit-text-stroke: 9px #111; text-shadow: 0.5px 1px 0 #b9c4bb, 0.9px 2px 0 #b9c4bb, 1.4px 3px 0 #b9c4bb, 1.8px 4px 0 #76857a, 2.2px 5px 0 #76857a, 2.7px 6px 0 #76857a, 3.1px 7px 0 #2b352d, 3.6px 8px 0 #2b352d, 5px 13px 0 #111, 0 17px 20px rgba(0,0,0,.5); }
+#s-title.burst #logoBig b { font-size: 186px; line-height: 1.3; margin-top: -34px; -webkit-text-stroke: 14px #111; z-index: 2; text-shadow: 0.5px 1px 0 #c4121a, 1.0px 2px 0 #c4121a, 1.5px 3px 0 #c4121a, 2.0px 4px 0 #c4121a, 2.5px 5px 0 #c4121a, 3.0px 6px 0 #a30d14, 3.5px 7px 0 #a30d14, 4.0px 8px 0 #a30d14, 4.5px 9px 0 #a30d14, 5.0px 10px 0 #6b070c, 5.5px 11px 0 #6b070c, 6.0px 12px 0 #6b070c, 6.5px 13px 0 #6b070c, 9px 19px 0 #111, 0 26px 30px rgba(0,0,0,.45); }
+#s-title.burst #logoBig em { font-size: 186px; line-height: 1.4; margin-top: -64px; left: 22px; letter-spacing: 0; -webkit-text-stroke: 11px #111; z-index: 3; font-weight: 900 !important; text-shadow: 0.4px 1px 0 #c98a00, 0.8px 2px 0 #c98a00, 1.2px 3px 0 #c98a00, 1.6px 4px 0 #8a5600, 2.0px 5px 0 #8a5600, 2.4px 6px 0 #8a5600, 2.8px 7px 0 #4a2c00, 3.2px 8px 0 #4a2c00, 3.6px 9px 0 #4a2c00, 6px 14px 0 #111; }
+#s-title.burst #logoBig [data-t]::after { content: attr(data-t); position: absolute; inset: 0; -webkit-text-stroke: 0; text-shadow: none; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-repeat: no-repeat; background-size: 260% 100%, 100% 100%; background-position: 160% 0, 0 0; animation: shine 3.2s ease-in-out 3s infinite; }
+#s-title.burst #logoBig i::after { background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), linear-gradient(180deg, #ffffff 30%, #fff3a6 55%, #ffc61a 85%); }
+#s-title.burst #logoBig b::after { background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), linear-gradient(180deg, #ffe9a0 20%, #ff8a2e 40%, #f0261f 60%, #a80b15 82%); animation-delay: 3.25s; }
+#s-title.burst #logoBig em::after { background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), linear-gradient(180deg, #fffbd0 22%, #ffe14d 45%, #ffb400 65%, #e07c00 85%); animation-delay: 3.5s; }
 @keyframes shine { 0% { background-position: 160% 0, 0 0; } 55%, 100% { background-position: -60% 0, 0 0; } }
-#s-title.burst #logoBig small { margin-top: 92px; }
-#s-title.burst #logoBig small { color: #fff; background: #d8141b; padding: 2px 22px; border: 3px solid #111; opacity: 1; letter-spacing: 10px; transform: skewX(-8deg); }
+/* دخلة الشعار: «المعهد» تنضرب بالشاشة، ثم «فايتر» أقوى منها، وآخر شي ALMAHAD من اليسار وFIGHTER من اليمين يتصادمون فوق. (التوقيت نفسه في game.js: LOGO_HITS) */
+#s-title.burst #logoBig b { animation: lgZ .3s var(--d, 0s) cubic-bezier(.5,0,1,.7) both, lgHit .24s calc(.3s + var(--d, 0s)); }
+#s-title.burst #logoBig em { animation: lgZ .3s calc(.5s + var(--d, 0s)) cubic-bezier(.5,0,1,.7) both, lgHit .24s calc(.8s + var(--d, 0s)); }
+#s-title.burst #logoBig .l1 { animation: lgL .26s calc(1.1s + var(--d, 0s)) cubic-bezier(.5,0,.9,.6) both, lgHit .22s calc(1.36s + var(--d, 0s)); } #s-title.burst #logoBig .l2 { animation: lgR .26s calc(1.1s + var(--d, 0s)) cubic-bezier(.5,0,.9,.6) both, lgHit .22s calc(1.36s + var(--d, 0s)); }
+#logoBig.q1 { animation: lgQ .3s; } #logoBig.q2 { animation: lgQ2 .34s; }
+@keyframes lgZ { 0% { transform: scale(4.2) rotate(-5deg); opacity: 0; } 35% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes lgL { 0% { transform: translateX(-900px) skewX(28deg); } 100% { transform: none; } } @keyframes lgR { 0% { transform: translateX(900px) skewX(-28deg); } 100% { transform: none; } }
+@keyframes lgHit { 0% { transform: scale(1.12, .84); filter: brightness(2.6); } 60% { transform: scale(.96, 1.05); } 100% { transform: none; filter: none; } }
+@keyframes lgQ { 0%, 100% { transform: none; } 20% { transform: translate(-12px, 7px); } 45% { transform: translate(10px, -6px); } 70% { transform: translate(-5px, 3px); } }
+@keyframes lgQ2 { 0%, 100% { transform: none; } 15% { transform: translate(16px, 14px) rotate(.7deg); } 40% { transform: translate(-13px, -9px) rotate(-.6deg); } 70% { transform: translate(6px, 4px); } }

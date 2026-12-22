@@ -1,9 +1,9 @@
-/* الشرعيات فايتر — الواجهة، التحكم، الصوت، ومقدمة التحريك */
+/* المعهد فايتر (ALMAHAD FIGHTER) — الواجهة، التحكم، الصوت، ومقدمة التحريك */
 (function (SH) {
 'use strict';
 const C = SH.C, $ = id => document.getElementById(id), A = window.SHAudio;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحامر', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي', '18': 'غريب', '19': 'أ. الحمادي', '20': 'بابا جابر', '21': 'السليطي', '22': 'سلمان', '23': 'جاسم', '24': 'أبو حمزة', '25': 'ياسين', '26': 'علي رمضان', '27': 'عبدالستار', '28': 'نضال', '29': 'سيد ربيع', '30': 'مروان', '31': 'خالد السيد' };
+const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحمري', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي', '18': 'غريب', '19': 'أ. الحمادي', '20': 'بابا جابر', '21': 'السليطي', '22': 'سلمان', '23': 'جاسم', '24': 'أبو حمزة', '25': 'ياسين', '26': 'علي رمضان', '27': 'عبدالستار', '28': 'نضال', '29': 'سيد ربيع', '30': 'مروان', '31': 'خالد السيد' };
 const cv = $('cv'), R = new SH.Renderer(cv), cvTop = $('cvTop'), R2 = new SH.Renderer(cvTop);
 const G = SH.game = { screen: 'title', mode: 'single', picks: [null, null], stage: null, match: null, playing: false, paused: false, intro: null, trainStage: 'primary_religious_institute', diff: localStorage.getItem('shariyat.diff') || 'normal' };
 
@@ -61,7 +61,7 @@ function handleEvents(m, quiet) {
       case 'fight': if (!quiet) { banner('قاتل!', 'FIGHT'); ui('fight'); } break;
       case 'swing':
         if (e.name === 'basic') { A.play('swing'); if (Math.random() < 0.45) voice(e.slot, e.id, 'atk'); }
-        else { A.play('swing'); voice(e.slot, e.id, e.name === 'super' ? 'big' : 'atk'); }
+        else { A.play('swing'); const sp = SH.SPEC[e.id][e.name]; if (!(sp && sp.cry && e.name === 'combo')) voice(e.slot, e.id, e.name === 'super' && !(sp && sp.cry) ? 'big' : 'atk'); }   // اللي عنده صرخة خاصة تطلع لحظة ما يفتح فمه
         break;
       case 'whiff': A.play('whiff'); break;
       case 'hit': A.play(e.sfx || 'light'); if (e.heavy) voice(e.slot, m.f[e.slot].id, 'hurt'); break;
@@ -73,7 +73,9 @@ function handleEvents(m, quiet) {
       case 'sfx': A.play(e.s); break;
       case 'shout': speak(e.text); break;
       case 'noenergy': A.play('noenergy'); break;
-      case 'super': A.play('super'); superBanner(m, e); break;
+      case 'super': A.play('super'); break;                       // لقطة الوجه واسم الضربة يرسمها js/power.js
+      case 'cutname': A.play('iron_slam'); break;
+      case 'cutend': A.play('sword_big'); break;
       case 'hits': { const el = $('hits' + (e.slot + 1)); el.textContent = e.cnt + ' ضربات متتالية!'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); if (e.cnt === 3) A.play('combo_v'); break; }
       case 'ko':
         if (quiet) break;
@@ -92,10 +94,6 @@ function speak(text) {   // صيحة الحركة بصوت رجّال غليظ (
 }
 function banner(txt, small) { const b = $('banner'); b.innerHTML = (small ? '<small>' + small + '</small>' : '') + txt; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 function flash() { const f = $('flashOv'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
-function superBanner(m, e) {
-  const c = SH.byId[m.f[e.slot].id], b = $('superBanner'); b.querySelector('small').textContent = c.ar + ' — سوبر'; b.querySelector('b').textContent = e.name; b.style.setProperty('--c', c.acc);
-  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); flash();
-}
 
 /* ---------- التحكم ---------- */
 const KEYMAP = {
@@ -303,6 +301,7 @@ function startMatch() {
   const mode = G.mode, tr = mode === 'training';
   G.intro = null; stack.length = 0;
   const m = new SH.Match({ p1: { id: G.picks[0], human: true }, p2: { id: G.picks[1], human: mode === 'duo' }, stage: G.stage, training: tr, difficulty: G.diff });
+  SH.warmPower && SH.warmPower(G.picks); G.picks.forEach((id, i) => SH.warmCut(id, i));
   m.stage = G.stage; G.match = m; G.playing = true; G.paused = false;
   const [c1, c2] = G.picks.map(id => SH.byId[id]);
   $('face1').src = SH.face(c1.id); $('face2').src = SH.face(c2.id); $('name1').textContent = c1.ar; $('name2').textContent = c2.ar;
@@ -310,14 +309,14 @@ function startMatch() {
   $('trainInfo').hidden = !tr; $('timer').hidden = tr; $('hud').hidden = false;
   $('touch').hidden = !isTouch;
   updatePips(m); show('fight');
-  $('banner').classList.remove('show'); $('superBanner').classList.remove('show');
+  $('banner').classList.remove('show');
   A.music(tr ? 'select' : musicPool[Math.floor(Math.random() * musicPool.length)]);
   prevHeld[0] = {}; prevHeld[1] = {};
 }
 function restartMatch() { togglePause(true); startMatch(); }
 function quitToMenu() {
   G.playing = false; G.match = null; G.paused = false; G.intro = null; stack.length = 0; $('touch').hidden = true;
-  ['banner', 'superBanner', 'flashOv'].forEach(n => { const el = $(n); if (el) el.classList.remove('show'); });
+  ['banner', 'flashOv'].forEach(n => { const el = $(n); if (el) el.classList.remove('show'); });
   prevHeld[0] = {}; prevHeld[1] = {};
   show('title'); A.music('title'); startAttract(); enterTitlePage();
 }
@@ -330,13 +329,22 @@ function togglePause(force) {
 function updatePips(m) { for (let s = 0; s < 2; s++) { const el = $('pips' + (s + 1)); el.innerHTML = ''; for (let i = 0; i < m.winsNeeded; i++) { const d = document.createElement('i'); if (i < m.score[s]) d.className = 'on'; el.appendChild(d); } } }
 let lastScore = '';
 function updateHud(m) {
+  const cut = !!(m.cut && m.freeze > 0); if (cut !== G.cutOn) { G.cutOn = cut; $('hud').classList.toggle('cut', cut); $('touch').classList.toggle('cut', cut); }
   const tr = G.mode === 'training';
   for (let s = 0; s < 2; s++) {
     const f = m.f[s], n = s + 1;
-    $('hp' + n).style.width = f.hp + '%'; $('hpghost' + n).style.width = f.hp + '%'; $('hp' + n).parentNode.classList.toggle('low', f.hp < 28);
+    // الدم 3 طبقات فوق بعض: يخلص الأخضر يبان الأصفر تحته، وبعده الأحمر وهو الأخير
+    const hp = $('hp' + n), gh = $('hpghost' + n), box = hp.parentNode, lay = Math.max(1, Math.ceil(f.hp / C.LAYER)), w = (f.hp - (lay - 1) * C.LAYER) / C.LAYER * 100 + '%', key = m.round + ':' + lay;
+    if (box.dataset.k !== key) {
+      const down = +box.dataset.l > lay && box.dataset.k.split(':')[0] === String(m.round); box.dataset.k = key; box.dataset.l = lay;
+      hp.style.transition = gh.style.transition = 'none'; hp.style.width = w; gh.style.width = down ? '100%' : w; void box.offsetWidth; hp.style.transition = gh.style.transition = '';
+      box.classList.remove('brk'); if (down) { void box.offsetWidth; box.classList.add('brk'); }
+    }
+    hp.style.width = gh.style.width = w; box.classList.toggle('low', f.hp < 28);
     const en = $('en' + n); en.style.width = f.energy + '%'; en.parentNode.classList.toggle('full', f.energy >= C.SUPER_COST);
+    const left = tr ? C.SUPER_MAX : Math.max(0, C.SUPER_MAX - f.supers); if (en.dataset.left !== String(left)) { en.dataset.left = left; en.parentNode.classList.toggle('done', !left); $('sup' + n).textContent = left ? 'سوبر' + (tr ? '' : ' ' + '●'.repeat(left)) : 'خلص السوبر'; }
   }
-  if (!tr) $('timer').textContent = Math.max(0, Math.ceil(m.timer));
+  if (!tr) { const s = Math.max(0, Math.ceil(m.timer)); $('timer').textContent = s; $('timer').classList.toggle('wide', s > 99); }
   const sc = m.score.join(','); if (sc !== lastScore) { lastScore = sc; updatePips(m); }
 }
 function showResult(w) {
@@ -354,10 +362,10 @@ function showResult(w) {
 /* ---------- المقدمة (تحريك على غرار لعبة المجلس: مقاتلان يتضاربان ثم الشعار) ---------- */
 function mkPair(a, b, xa, xb, hpB) {
   const m = new SH.Match({ p1: { id: a, human: true }, p2: { id: b, human: true }, stage: 'primary_religious_institute', training: true, noAI: true, noRevive: true });
-  m.stage = 'primary_religious_institute'; m.ev.length = 0; m.f[0].energy = 100; m.f[1].hp = hpB; m.cam = 192;
+  m.stage = 'primary_religious_institute'; m.ev.length = 0; m.f[0].energy = 100; m.f[0].hp = 100; m.f[1].hp = hpB; m.cam = 192;
   m.f[0].x = xa; m.f[1].x = xb; return m;
 }
-const mkAttract = () => { const m = mkPair('03', '06', 440, 1264, 100); m.f[1].hp = 100; m.f[0].face = 1; m.f[1].face = -1; return m; };   // الحامر ضد إبليس
+const mkAttract = () => { const m = mkPair('03', '06', 440, 1264, 100); m.f[1].hp = 100; m.f[0].face = 1; m.f[1].face = -1; return m; };   // الحمري ضد إبليس
 const TITLE_X = [528, 1136];       // مكان المقاتلين في صفحة العنوان
 const BACK_T = 5.0, BOOM_T = 5.42;  // لحظة القفز للخلف، ولحظة الانفجار (والمقاتلان في الهواء)
 /* مقدمة: مقاتلان يهجمان على بعض ويتضاربون بضربات كثيرة، ثم يقفزان للخلف وينفجر المشهد من النص ويطلع الشعار */
@@ -386,7 +394,19 @@ function finishIntro() {
   if (!G.intro) return; G.intro = null;
   enterTitlePage(); A.play('select');
 }
-function showLogo() { const l = $('logoBig'); l.hidden = false; l.style.animation = 'none'; void l.offsetWidth; l.style.animation = ''; $('pressAny').hidden = true; }
+/* دخلة الشعار: كل قطعة تنزل ومعها صوت وهزة وانفجار من وراها (التوقيت نفسه في css: lgZ, lgL). آخر رقم: نص عرض الكلمة */
+const LOGO_HITS = [[300, 640, 170, 'iron_slam', 28, '#ff4a2e', 1.7, 300], [800, 660, 385, 'boom_big', 36, '#ffc61a', 2, 230], [1360, 640, 46, 'sword_big', 18, '#fff3a6', 0.9, 260]];
+let logoT = [];
+function showLogo(d = 0) {      // d: تأخير بالثواني إلى أن يخف وميض الانفجار
+  const l = $('logoBig'); logoT.forEach(clearTimeout); l.hidden = true; void l.offsetWidth; l.className = ''; l.style.setProperty('--d', d + 's'); l.hidden = false; $('pressAny').hidden = true;
+  logoT = LOGO_HITS.map(([ms, x, y, snd, shake, col, sc, hw]) => setTimeout(() => {
+    const m = G.burst; if (!m || G.playing || l.hidden || !$('s-title').offsetParent && G.screen !== 'title') return;
+    A.play(snd); l.className = ''; void l.offsetWidth; l.className = shake > 26 ? 'q2' : 'q1'; m.shake = Math.max(m.shake, shake);
+    const th = { k: 'fire', c: col, l: '#fff3a6', d: ms === 300 ? '#d8301c' : '#f09a12' }, wx = 192 + 640 + (x - 640) / 1.25, wy = (C.FLOOR - y) / 1.25;      // المشهد مقرّب 1.25 حول منتصف الأرض
+    (hw ? [-1, -0.4, 0.3, 1] : [0]).forEach((k, i) => m.addFx('pow', wx + k * hw / 1.25, wy + (i % 2 ? 34 : -20), { life: 0.42 + i * 0.06, sc: sc * (i % 2 ? 0.62 : 0.8), th, seed: ms + i * 17, bk: 1 })); m.addFx('rays', wx, wy, { life: 0.6, sc: sc * 1.3, th, seed: ms, bk: 1 }); m.addFx('ring', wx, wy, { life: 0.45, sc: sc * 2, col, bk: 1 });
+    m.sparks(wx, wy, Math.round(26 * sc), 1100, th, 200);
+  }, ms + d * 1000));
+}
 function scriptInput(script, I, fired) {
   const inp = [Object.assign({}, SH.IN0), Object.assign({}, SH.IN0)];
   script.forEach((s, i) => {
@@ -407,14 +427,14 @@ function stepIntro(rdt) {
     m.f.forEach((f, i) => { if (f.hp < I.hp[i]) { I.hp[i] = f.hp; I.flash = Math.max(I.flash, 0.28); I.lines = Math.max(I.lines, 0.55); m.shake = Math.max(m.shake, 13); m.addFx('flash', f.x, 170, { life: 0.35 }); } });
     if (I.t >= BOOM_T) {                                                                   // الانفجار من النص والمقاتلان في الهواء
       I.phase = 'blast'; I.bt = 0; I.flash = 1; I.klines = 1.2; I.ring = 0; I.zoom = 1.42; I.slow = 0.45;
-      G.burst = m; m.shake = 36; m.hitstop = 0.09; A.play('ko'); A.play('boom_big'); showLogo();
+      G.burst = m; m.shake = 36; m.hitstop = 0.09; A.play('ko'); A.play('boom_big'); showLogo(0.7);
       m.addFx('flash', (m.f[0].x + m.f[1].x) / 2, 200, { life: 0.7 });
     }
   } else if (I.phase === 'blast') {
     const dt = I.slow > 0 ? rdt * 0.35 : rdt; I.slow = Math.max(0, I.slow - rdt); I.bt += dt;
     G.burst.step(dt, []); G.burst.cam = 192;
     if (I.bt > 0.8) G.burst.f.forEach((f, i) => { if (!f.air) f.x += (TITLE_X[i] - f.x) * 0.25; });     // يستقرون على مكانهم بنعومة
-    if (I.bt > 1.25) { G.burst.f.forEach((f, i) => { f.x = TITLE_X[i]; f.vx = 0; }); G.intro = null; titleMenu('tMenu'); A.play('select'); }
+    if (I.bt > 1.95) { G.burst.f.forEach((f, i) => { f.x = TITLE_X[i]; f.vx = 0; }); G.intro = null; titleMenu('tMenu'); A.play('select'); }
   }
 }
 
@@ -432,7 +452,8 @@ function buildHelp() {
     <li><b>نقرتين للأمام = ركض</b>، <b>نقرتين للخلف = نطّة ورا</b>.</li>
     <li><b>لتحت</b> انحناء ودفاع. الرجوع للخلف وقت الهجوم = دفاع واقف.</li>
     <li><b>تحت + □</b> بوكس قوي أرضي، <b>تحت + ✕/○</b> ضربة أرضية سريعة.</li>
-    <li><b>الكومبو</b>: □ وبعدها ✕. <b>السوبر △</b> يحتاج طاقة 75%.</li>
+    <li><b>الكومبو</b>: □ وبعدها ✕. <b>السوبر △</b> ما ينترس بروحه: ينشحن بالضربات وعلى قد قوتها، وبحد أقصى 3 مرات في الجولة.</li>
+    <li><b>الدم</b> 3 طبقات: أخضر، بعده أصفر، بعده أحمر وهو الأخير.</li>
     <li>كل ما ضغطت البوكس والرفسة أسرع صارت الضربات أسرع (لين مرتين ونص).</li>
     <li>5 ضربات عادية متتالية تطيّح الخصم. الضربة المصدودة ما تطيّح. الجولة 99 ثانية وأفضل من 3.</li>
     <li><b>رشيد</b> عنده كومبو ثاني «فزعنا النائم»: ✕ وبعدها □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه (يفشل لو الخصم بعيد أو في الهواء).</li>
@@ -497,11 +518,12 @@ function frame(now) {
     if (n === 5) acc = 0;
     const I2 = G.intro, fm = G.burst || m, z = I2 ? I2.zoom : 1.25, W = C.W, H = C.H, cx2 = R.ctx, cx3 = R2.ctx;
     const zoomed = (c, fn) => { c.save(); c.translate(W / 2, C.FLOOR); c.scale(z, z); c.translate(-W / 2, -C.FLOOR); fn(); c.restore(); };
+    let under = false;
     // الطبقة السفلى: الخلفية (+ شظايا الخلفية القديمة وقت الانفجار)، ثم الشعار (عنصر HTML)، ثم المقاتلون في طبقة فوقه
-    if (G.burst && (!I2 || (I2.phase === 'blast' && I2.bt > 0.1))) { R.drawBurst(R.t); R.t += 1 / 60; }
+    if (G.burst && (!I2 || (I2.phase === 'blast' && I2.bt > 0.1))) { R.drawBurst(R.t); R.t += 1 / 60; under = true; zoomed(cx2, () => G.burst.fx.forEach(e => { if (e.bk) R.drawFx(G.burst, e, G.burst.cam); })); }      // انفجارات الشعار تطلع من وراه
     else zoomed(cx2, () => R.draw(m, { bgOnly: true }));
     cx3.clearRect(0, 0, W, H); G.topDirty = true;
-    zoomed(cx3, () => R2.draw(fm, { noBg: true }));
+    zoomed(cx3, () => R2.draw(fm, { noBg: true, noBk: under }));
     if (I2) R2.drawIntroFx(I2);
   } else if (G.screen === 'select') {
     cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);

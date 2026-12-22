@@ -1,4 +1,4 @@
-/* الشرعيات فايتر — البيانات: الشخصيات والحركات الخاصة والساحات.
+/* المعهد فايتر (ALMAHAD FIGHTER) — البيانات: الشخصيات والحركات الخاصة والساحات.
    كل الرسومات من ملف V4 (17 شخصية × 10 تحريكات × 16 فريم، ثم 18 علي غريب و19–30 من ملفاتهم). الفريمات هنا مرقّمة من 1 إلى 16 مثل الملف.
    الفيزياء وسرعة الضرب والكومبو مأخوذة من آلية لعبة المجلس فايتر (محرك جديد مستقل). */
 window.SH = window.SH || {};
@@ -6,11 +6,14 @@ window.SH = window.SH || {};
   SH.C = {
     W: 1280, H: 720, WORLD: 1664, FLOOR: 620, S: 1.5,           // S = تكبير رسمة الخلية (384×256)
     EDGE: 140, MAX_GAP: 1000, LEFT: 100, RIGHT: 1564,
-    ROUND_TIME: 99, ROUNDS: 2, SUPER_COST: 75, KD_HITS: 5,
+    ROUND_TIME: 180, ROUNDS: 2, SUPER_COST: 100, SUPER_MAX: 3, KD_HITS: 5,
     BASE_SPEED: 1.5,         // سرعة تشغيل البوكس والرفسة مقارنةً بفريمات الملف
     SPECIAL_SPEED: 1.25,     // سرعة الكومبو والسوبر
     TAP_REF: 0.34, TAP_MAX: 2.5, TAP_GAP: 0.5,   // سرعة الضغط (من لعبة المجلس): كل ما ضغطت أسرع صارت الضربة أسرع
-    COMBO_WINDOW: 0.8
+    COMBO_WINDOW: 0.8,
+    LAYER: 100, LAYERS: 3,   // الدم 3 طبقات: أخضر ثم أصفر ثم أحمر
+    EN_HIT: 0.8, EN_HURT: 0.28, // شحن السوبر لكل نقطة ضرر: للضارب وللمضروب (ما يشحن بروحه أبداً)
+    CUT: 1.3                 // مدة لقطة الوجه قبل السوبر (ثانية)
   };
 
   /* الشخصيات (الترتيب = ترتيب الملف) */
@@ -18,7 +21,7 @@ window.SH = window.SH || {};
   SH.CHARS = [
     mk('01', 'مشعل', 'Mishaal', '#46c8ff', 'flash', 1.11),
     mk('02', 'دكتور عامر', 'Dr. Amer', '#9be15d', 'flash', 0.83),
-    mk('03', 'خالد الحامر', 'Khalid Al-Hamer', '#ff6b6b', 'pixl', 1.09),
+    mk('03', 'خالد الحمري', 'Khalid Al-Hamri', '#ff6b6b', 'pixl', 1.09),
     mk('04', 'شيخ سرور', 'Sheikh Sorour', '#e9a23b', 'gale', 0.72),
     mk('05', 'البردولي', 'Al-Bardouli', '#ff8a3d', 'boku', 1),
     mk('06', 'أحمد إبليس', 'Ahmed Iblis', '#d94a4a', 'pixl', 1.17),
@@ -34,19 +37,19 @@ window.SH = window.SH || {};
     mk('16', 'أحمد موسى', 'Ahmed Musa', '#f5f5f5', 'osama', 1.1),
     mk('17', 'ناصر الحمادي', 'Nasser Al-Hammadi', '#b07a4a', 'gamer', 0.72),
     mk('18', 'علي غريب', 'Ali Ghareeb', '#a66bff', 'gale', 0.95),
-    mk('19', 'أحمد الحمادي', 'Ahmed Al-Hammadi', '#ff7ab0', 'ammar', 1.06),
+    mk('19', 'أحمد الحمادي', 'Ahmed Al-Hammadi', '#ff7ab0', 'ammar', 0.92),
     mk('20', 'بابا جابر', 'Baba Jaber', '#7fe3d4', 'gale', 0.8),
-    mk('21', 'السليطي', 'Al-Sulaiti', '#ff9d3b', 'boku', 1.1),
-    mk('22', 'سلمان', 'Salman', '#c8a26a', 'pixl', 0.95),
-    mk('23', 'جاسم نقي', 'Jasim Naqi', '#6fb6ff', 'gamer', 0.9),
+    mk('21', 'السليطي', 'Al-Sulaiti', '#ff9d3b', 'boku', 0.9),
+    mk('22', 'سلمان', 'Salman', '#c8a26a', 'pixl', 0.82),
+    mk('23', 'جاسم نقي', 'Jasim Naqi', '#6fb6ff', 'flash', 0.78),
     mk('24', 'أبو حمزة', 'Abu Hamza', '#ffcf3f', 'osama', 0.86),
     mk('25', 'ياسين', 'Yaseen', '#b7c4d6', 'flash', 0.94),
     mk('26', 'علي رمضان', 'Ali Ramadan', '#ff4343', 'alba', 1.04),
-    mk('27', 'أحمد عبد الستار', 'Ahmed Abdulsattar', '#8fa8ff', 'solar', 0.9),
+    mk('27', 'أحمد عبد الستار', 'Ahmed Abdulsattar', '#8fa8ff', 'osama', 0.95),
     mk('28', 'نضال', 'Nidal', '#3fd1d8', 'gale', 0.82),
-    mk('29', 'سيد ربيع', 'Sayed Rabie', '#ffe3a1', 'ai', 1.08),
-    mk('30', 'مروان', 'Marwan', '#e06a6a', 'ammar', 1.0),
-    mk('31', 'خالد السيد', 'Khalid Al-Sayed', '#4fb7ff', 'gale', 0.88)
+    mk('29', 'سيد ربيع', 'Sayed Rabie', '#ffe3a1', 'ai', 0.88),
+    mk('30', 'مروان', 'Marwan', '#e06a6a', 'ammar', 0.88),
+    mk('31', 'خالد السيد', 'Khalid Al-Sayed', '#4fb7ff', 'gale', 0.78)
   ];
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
   SH.STAGE_DY = { pillar_hall: 26 };     // نزول المقاتلين (بكسل) على أرضية الساحة
@@ -107,7 +110,7 @@ window.SH = window.SH || {};
   };
   SP['08'] = {
     combo: { name: 'حبة دواء خيالية', shots: [{ f: 10, spr: T(10, 92, { spin: 12 }), speed: 1100, dmg: 18, hit: 'big', fx: 'iron_throw', h: 40 }] },
-    super: { name: 'وابل الحبوب', hits: [9, 11, 13].map((f, i) => ({ f, dmg: 11, reachFx: true, push: 24, stun: 0.3, sfx: 'light', kd: i === 2, pills: 1 })), pills: [8, 14] }
+    super: { name: 'وابل الحبوب', special: 'torrent', f: 8, mz: [34, -148], speed: 1350, len: 520, dmg: [10, 10, 13], ai: 760, slow: { 4: 1.8, 5: 2.6, 6: 2.6, 7: 2.8, 8: 2, 9: 2, 10: 2, 11: 1.6 } }   // تفاديها: نزول أو قفز
   };
   SP['09'] = {
     combo: { name: 'اللهب الأزرق', shots: [{ f: 8, spr: T(12, 150, { fire: 1 }), speed: 1350, dmg: 20, hit: 'big', fx: 'flame', burn: 1, h: 54, glow: '#4fa8ff' }] },
@@ -171,8 +174,8 @@ window.SH = window.SH || {};
     super: { name: 'ثلاثة كتب مدرسية', shots: [{ f: 7, spr: { kind: 'img', src: 'img/fx/22_book1.png', w: 54, spin: 10, orbit: [46, 13, 0.00] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: false }, { f: 8, spr: { kind: 'img', src: 'img/fx/22_book2.png', w: 39, spin: 10, orbit: [46, 13, 2.09] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: false }, { f: 9, spr: { kind: 'img', src: 'img/fx/22_book3.png', w: 56, spin: 10, orbit: [46, 13, 4.18] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: true }] }
   };
   SP['23'] = {
-    combo: { name: 'صرخة الهاتف', shots: [{ f: 9, spr: { kind: 'img', src: 'img/fx/23_wave.png', w: 123, grow: [0.7, 1.15, 600] }, speed: 850, dmg: 18, hit: 'big', fx: 'iron_throw', h: 150, mz: [131, -143] }] },
-    super: { name: 'الصرخة الكبرى', slow: { 4: 1.8, 5: 1.8 }, shots: [{ f: 7, spr: { kind: 'img', src: 'img/fx/23_bigwave.png', w: 180, grow: [0.7, 1.25, 700] }, speed: 950, dmg: 12, hit: 'big', fx: 'pair', h: 210, mz: [130, -143], push: 130, kd: false }, { f: 9, spr: { kind: 'img', src: 'img/fx/23_bigwave.png', w: 180, grow: [0.7, 1.25, 700] }, speed: 950, dmg: 12, hit: 'big', fx: 'pair', h: 210, mz: [130, -143], push: 130, kd: false }, { f: 11, spr: { kind: 'img', src: 'img/fx/23_bigwave.png', w: 180, grow: [0.7, 1.25, 700] }, speed: 950, dmg: 12, hit: 'big', fx: 'pair', h: 210, mz: [130, -143], push: 100, kd: true }] }
+    combo: { name: 'صرخة الهاتف', cry: [6, 'jasim_shout'], slow: { 6: 1.5, 7: 1.5, 8: 1.5 }, shots: [{ f: 9, spr: { kind: 'img', src: 'img/fx/23_wave.png', w: 123, grow: [0.7, 1.15, 600] }, speed: 850, dmg: 18, hit: 'big', fx: 'iron_throw', h: 150, mz: [131, -143] }] },
+    super: { name: 'الصرخة الكبرى', cry: [6, 'jasim_scream'], roar: [6, 13], inv: [5, 11], slow: { 4: 1.8, 5: 2.2, 6: 3.6, 7: 3.6, 8: 3.6, 9: 3.6, 10: 3.6, 11: 3.6, 12: 3.6, 13: 3.6 }, shots: [{ f: 7, spr: { kind: 'img', src: 'img/fx/23_bigwave.png', w: 180, grow: [0.7, 1.25, 700] }, speed: 950, dmg: 12, hit: 'big', fx: 'pair', h: 210, mz: [130, -143], push: 130, kd: false }, { f: 9, spr: { kind: 'img', src: 'img/fx/23_bigwave.png', w: 180, grow: [0.7, 1.25, 700] }, speed: 950, dmg: 12, hit: 'big', fx: 'pair', h: 210, mz: [130, -143], push: 130, kd: false }, { f: 11, spr: { kind: 'img', src: 'img/fx/23_bigwave.png', w: 180, grow: [0.7, 1.25, 700] }, speed: 950, dmg: 12, hit: 'big', fx: 'pair', h: 210, mz: [130, -143], push: 100, kd: true }] }
   };
   SP['24'] = {
     combo: { name: 'العملات الذهبية', shots: [{ f: 8, spr: { kind: 'img', src: 'img/fx/24_coins.png', w: 144, bob: 1 }, speed: 1050, dmg: 18, hit: 'big', fx: 'iron_throw', h: 110, mz: [180, -117] }] },
@@ -214,4 +217,33 @@ window.SH = window.SH || {};
   /* كومبو رشيد الإضافي: ✕ ثم □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه */
   SP['11'].combo2 = { name: 'فزعنا النائم', sheet: 'hug', special: 'hug', bites: [6, 7, 8], biteDmg: 4, dmg: 14, slow: { 5: 1.5, 6: 2, 7: 2, 8: 2, 9: 1.3, 12: 1.4 } };
   SH.SPEC = SP;
+
+  /* ---------- طاقة الضربات ----------
+     لكل شخصية نوع ولون للكومبو والسوبر: fire حريق، zap كهرباء، ray إشعاع، wave موجات صوت وهواء، dark ظلام.
+     الرسم نفسه في js/power.js، ولحظات الانفجار والهزة في js/engine.js. */
+  SH.FXT = {
+    '01': [['zap', '#46c8ff'], ['zap', '#5ad1ff']],   '02': [['ray', '#b6ff5a'], ['ray', '#9be15d']],
+    '03': [['ray', '#ff8ad0'], ['fire', '#ff5a3c']],  '04': [['fire', '#ff9a2e'], ['fire', '#ffab3d']],
+    '05': [['fire', '#ff6a1f'], ['fire', '#ff5a1e']], '06': [['fire', '#ff4a2e'], ['fire', '#ff3b2e']],
+    '07': [['zap', '#b56bff'], ['zap', '#a04dff']],   '08': [['ray', '#4fe0ff'], ['ray', '#7dff8a']],
+    '09': [['fire', '#3f9bff'], ['fire', '#ff9f3d']], '10': [['ray', '#ffd27a'], ['fire', '#ffb02e']],
+    '11': [['dark', '#ff2b3d'], ['dark', '#ff3b4d']], '12': [['ray', '#c6e36b'], ['ray', '#ffd23f']],
+    '13': [['ray', '#ff4b4b'], ['fire', '#ffb02e']],  '14': [['ray', '#ffe98a'], ['ray', '#ffe98a']],
+    '15': [['fire', '#ff6a1f'], ['fire', '#ff4d2e']], '16': [['ray', '#9fd8ff'], ['zap', '#ffd23f']],
+    '17': [['fire', '#ff9a3d'], ['fire', '#ff6a1f']], '18': [['zap', '#7fb8ff'], ['fire', '#a66bff']],
+    '19': [['ray', '#ff9cc6'], ['zap', '#8fd0ff']],   '20': [['wave', '#7fe3d4'], ['fire', '#ff8a3d']],
+    '21': [['zap', '#5ab0ff'], ['fire', '#ff6a1f']],  '22': [['fire', '#e09a4a'], ['ray', '#ffcf7a']],
+    '23': [['wave', '#6fb6ff'], ['wave', '#4aa0ff']], '24': [['ray', '#ffcf3f'], ['ray', '#ffcf3f']],
+    '25': [['ray', '#cfe0ff'], ['zap', '#b7d4ff']],   '26': [['zap', '#ff3b3b'], ['wave', '#ff5a5a']],
+    '27': [['zap', '#8fa8ff'], ['zap', '#6f8cff']],   '28': [['fire', '#c98a4a'], ['dark', '#8a3cff']],
+    '29': [['ray', '#ffe3a1'], ['fire', '#ffcf5a']],  '30': [['fire', '#ffb02e'], ['zap', '#ff3b3b']],
+    '31': [['zap', '#4fb7ff'], ['fire', '#ff8a2e']]
+  };
+  const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('');
+  const themes = {};
+  SH.themeOf = (id, sup) => {        // k: النوع، c: اللون، l: الفاتح، d: الغامق
+    const key = id + (sup ? 's' : 'c'); if (themes[key]) return themes[key];
+    const [k, c] = (SH.FXT[id] || [['ray', '#ffd23f'], ['ray', '#ffd23f']])[sup ? 1 : 0];
+    return themes[key] = { k, c, l: mix(c, '#ffffff', 0.6), d: mix(c, '#140418', 0.62) };
+  };
 })(window.SH);

@@ -7,7 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>الشرعيات فايتر | SHARIYAT FIGHTER</title>
+<title>المعهد فايتر | ALMAHAD FIGHTER</title>
+<meta name="apple-mobile-web-app-title" content="المعهد فايتر">
+<meta name="application-name" content="المعهد فايتر">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -19,28 +21,27 @@
   <div id="hud" hidden>
     <div class="side" id="hud1">
       <div class="top"><img class="face" id="face1" alt=""><div class="nm"><b id="name1"></b><small id="tag1">P1</small></div><div class="pips" id="pips1"></div></div>
-      <div class="bar hp"><i id="hp1"></i><u id="hpghost1"></u></div>
-      <div class="bar en"><i id="en1"></i><s></s><em id="sup1">سوبر</em></div>
+      <div class="bar hp" data-l="3"><i id="hp1"></i><u id="hpghost1"></u></div>
+      <div class="bar en"><i id="en1"></i><em id="sup1">سوبر</em></div>
     </div>
     <div id="timer">99</div>
     <div class="side r" id="hud2">
       <div class="top"><img class="face" id="face2" alt=""><div class="nm"><b id="name2"></b><small id="tag2">CPU</small></div><div class="pips" id="pips2"></div></div>
-      <div class="bar hp"><i id="hp2"></i><u id="hpghost2"></u></div>
-      <div class="bar en"><i id="en2"></i><s></s><em id="sup2">سوبر</em></div>
+      <div class="bar hp" data-l="3"><i id="hp2"></i><u id="hpghost2"></u></div>
+      <div class="bar en"><i id="en2"></i><em id="sup2">سوبر</em></div>
     </div>
     <div id="hits1" class="hits"></div><div id="hits2" class="hits r"></div>
     <div id="trainInfo" hidden>وضع التدريب — R: إعادة المواقع</div>
     <button id="pauseBtn" class="icon" aria-label="إيقاف">⏸</button>
   </div>
   <div id="banner"></div>
-  <div id="superBanner"><small></small><b></b></div>
   <div id="flashOv"></div>
 
   <!-- ===== العنوان ===== -->
   <section class="screen" id="s-title">
-    <div id="loadBox"><div class="logo"><span>الشرعيات</span><b>فايتر</b><small>SHARIYAT FIGHTER</small></div><div class="lbar"><i id="loadFill"></i></div><p id="loadTxt">جاري التحميل…</p></div>
+    <div id="loadBox"><div class="logo"><span dir="ltr"><i class="l1" data-t="ALMAHAD">ALMAHAD</i><i class="l2" data-t="FIGHTER">FIGHTER</i></span><b data-t="المعهد">المعهد</b><em data-t="فايتر">فايتر</em></div><div class="lbar"><i id="loadFill"></i></div><p id="loadTxt">جاري التحميل…</p></div>
     <div id="pressAny" hidden>اضغط أي زر للبدء</div>
-    <div id="logoBig" hidden><span data-t="الشرعيات">الشرعيات</span><b data-t="فايتر">فايتر</b><small>SHARIYAT FIGHTER</small></div>
+    <div id="logoBig" hidden><span dir="ltr"><i class="l1" data-t="ALMAHAD">ALMAHAD</i><i class="l2" data-t="FIGHTER">FIGHTER</i></span><b data-t="المعهد">المعهد</b><em data-t="فايتر">فايتر</em></div>
     <div class="tpanel" id="tMenu" hidden>
       <button class="big" data-act="new">لعبة جديدة</button>
       <div class="row">
@@ -133,6 +134,7 @@
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/render.js"></script>
+<script src="js/power.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
 </body>

@@ -1,0 +1,263 @@
+/* المعهد فايتر (ALMAHAD FIGHTER) — قوة الضربات: وهج، شرار، إشعاع، حريق، كهرباء، انفجارات بالبيكسل، ولقطة الوجه الكبير قبل السوبر.
+   الأنواع والألوان من SH.FXT في js/data.js. الشخصيات نفسها ما تتغير: كل شي هنا طبقات حولها. */
+(function (SH) {
+'use strict';
+const C = SH.C, S = C.S, BB = window.SH_BB || {}, P = SH.Renderer.prototype;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rng = seed => { let s = (Math.floor(Math.abs(seed)) % 2147483646) + 1; for (let i = 0; i < 3; i++) s = (s * 16807) % 2147483647; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+const mkCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/* ---------- رسومات تتجهز مرة وحدة لكل لون: وهج، انفجار، لهب ---------- */
+const glows = {}, booms = {}, flames = {};
+function glowSpr(col) {
+  if (glows[col]) return glows[col];
+  const c = mkCv(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64), [r, gr, b] = hex(col);
+  g.addColorStop(0, `rgba(${r},${gr},${b},1)`); g.addColorStop(0.35, `rgba(${r},${gr},${b},.5)`); g.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return glows[col] = c;
+}
+const ramp = th => [[255, 255, 255], hex(th.l), hex(th.c), hex(th.d)];
+/* انفجار بيكسل: 12 لقطة 96×96. كرة نار متعرجة (ضوضاء ناعمة) تتمدد، تبرد من الأبيض للون الضربة، وتتقطع لدخان */
+const BN = 12, BS = 96;
+const NZ = (() => { const R = rng(4242), g = new Float32Array(64 * 64); for (let i = 0; i < g.length; i++) g[i] = R(); return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v), at = (i, j) => g[((yi + j) & 63) * 64 + ((xi + i) & 63)]; return (at(0, 0) * (1 - su) + at(1, 0) * su) * (1 - sv) + (at(0, 1) * (1 - su) + at(1, 1) * su) * sv; }; })();
+const fbm = (x, y) => NZ(x, y) * 0.55 + NZ(x * 2.1 + 9, y * 2.1 + 4) * 0.3 + NZ(x * 4.3 + 21, y * 4.3 + 13) * 0.15;
+function boomSpr(th) {
+  if (booms[th.c]) return booms[th.c];
+  const c = mkCv(BS * BN, BS), x = c.getContext('2d'), im = x.createImageData(BS * BN, BS), cols = ramp(th), H2 = BS / 2;
+  for (let k = 0; k < BN; k++) {
+    const t = k / (BN - 1), rad = 12 + 32 * (1 - Math.pow(1 - t, 3)), out = t * 2.2;
+    for (let y = 0; y < BS; y++) for (let q = 0; q < BS; q++) {
+      const dx = q - H2 + 0.5, dy = y - H2 + 0.5 + t * 5, r = Math.hypot(dx, dy) + 0.01, nx = dx / r, ny = dy / r;
+      const lobe = fbm(20 + nx * 2.3, 20 + ny * 2.3), n = fbm(30 + dx * 0.085 - nx * out, 30 + dy * 0.085 - ny * out + t);      // فصوص الأطراف، وتموّج يتحرك للخارج
+      const den = 1 - r / (rad * (0.62 + lobe * 0.8)) + (n - 0.5) * 0.9 - Math.pow(t, 1.8) * 0.95; if (den <= 0) continue;
+      const heat = den * 1.15 + (n - 0.5) * 1.5 + 0.62 - t * 1.25; let col, al = 255;
+      if (heat > 1.12) col = cols[0]; else if (heat > 0.78) col = cols[1]; else if (heat > 0.36) col = cols[2]; else if (heat > 0.04) col = cols[3]; else { col = n > 0.5 ? [74, 64, 66] : [46, 40, 44]; al = 205 * (1 - t * 0.6); }
+      const o = (y * BS * BN + k * BS + q) * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = al;
+    }
+  }
+  x.putImageData(im, 0, 0); return booms[th.c] = c;
+}
+SH.boomSpr = boomSpr; SH.flameSpr = flameSpr;
+/* لهب بيكسل: 8 لقطات 28×44 تتكرر */
+const FN = 8, FW = 28, FH = 44;
+function flameSpr(th) {
+  if (flames[th.c]) return flames[th.c];
+  const c = mkCv(FW * FN, FH), x = c.getContext('2d'), im = x.createImageData(FW * FN, FH), cols = ramp(th);
+  for (let k = 0; k < FN; k++) {
+    const p = k / FN * 6.283;
+    for (let y = 0; y < FH; y++) for (let q = 0; q < FW; q++) {
+      const v = 1 - y / FH, sway = Math.sin(v * 5 - p) * 3.4 * v + Math.sin(v * 11 - p * 2) * 1.8 * v, u = Math.abs(q - FW / 2 + 0.5 - sway) / (FW / 2);
+      const w = (0.86 - v * 0.8) * (1 + 0.18 * Math.sin(v * 9 - p * 2 + 1)), h = (w - u) * 1.5 + (Math.sin(q * 1.3 + p) + Math.sin(y * 0.7 - p * 2)) * 0.05 - v * 0.12;
+      let col = h > 0.72 ? cols[0] : h > 0.44 ? cols[1] : h > 0.14 ? cols[2] : h > 0 ? cols[3] : null; if (!col) continue;
+      const o = (y * FW * FN + k * FW + q) * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255;
+    }
+  }
+  x.putImageData(im, 0, 0); return flames[th.c] = c;
+}
+SH.warmPower = ids => ids.forEach(id => [false, true].forEach(s => { const th = SH.themeOf(id, s); boomSpr(th); flameSpr(th); glowSpr(th.c); glowSpr(th.l); }));
+
+/* ---------- أدوات ---------- */
+P.gl = function (x, y, w, h, col, a) { const c = this.ctx; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = clamp(a, 0, 1); c.imageSmoothingEnabled = true; c.drawImage(glowSpr(col), x - w / 2, y - h / 2, w, h); c.restore(); };
+P.flame = function (x, y, h, th, ph, a, rot) {          // قاعدة اللهب عند (x,y)
+  const c = this.ctx, k = Math.floor(this.t * 15 + ph * 8) % FN, w = h * FW / FH; c.save(); c.globalAlpha = clamp(a, 0, 1); c.translate(x, y); if (rot) c.rotate(rot);
+  c.imageSmoothingEnabled = false; c.drawImage(flameSpr(th), k * FW, 0, FW, FH, -w / 2, -h, w, h); c.restore();
+};
+P.bolt2 = function (pts, th, w) { const c = this.ctx; [[w * 2.6, th.d, 0.7], [w * 1.3, th.c, 1], [w * 0.5, '#ffffff', 1]].forEach(([lw, col, a]) => { c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.stroke(); }); c.globalAlpha = 1; };
+const zig = (x, y, a, len, R) => { const n = Math.max(3, Math.round(len / 26)), pts = [[x, y]]; for (let i = 1; i <= n; i++) { const d = len * i / n, j = (R() - 0.5) * 34 * (i < n ? 1 : 0.4); pts.push([x + Math.cos(a) * d - Math.sin(a) * j, y + Math.sin(a) * d + Math.cos(a) * j]); } return pts; };
+
+/* ---------- المؤثرات (ترجع true إذا رسمتها) ---------- */
+P.powerFx = function (m, e, cam) {
+  const c = this.ctx, X = e.x - cam, Y = C.FLOOR - e.y, k = clamp(e.t / e.life, 0, 1), sc = e.sc || 1, th = e.th;
+  switch (e.k) {
+    case 'spk': {                                        // شرارة: خط قصير بإتجاه حركتها
+      const L = 0.034 * (1 - k * 0.5), w = e.w * (1 - k * 0.8); c.lineCap = 'square';
+      c.strokeStyle = th.c; c.lineWidth = w * 1.9; c.globalAlpha = 0.75; c.beginPath(); c.moveTo(X, Y); c.lineTo(X - e.vx * L, Y + e.vy * L); c.stroke();
+      c.strokeStyle = k < 0.35 ? '#ffffff' : th.l; c.lineWidth = w * 0.9; c.globalAlpha = 1; c.beginPath(); c.moveTo(X, Y); c.lineTo(X - e.vx * L * 0.7, Y + e.vy * L * 0.7); c.stroke(); c.lineCap = 'butt'; return true;
+    }
+    case 'mote': { const w = e.w * (1 - k * 0.7); c.globalAlpha = 1 - k * 0.6; c.fillStyle = th.c; c.fillRect(X - w / 2 - 2, Y - w / 2 - 2, w + 4, w + 4); c.fillStyle = th.l; c.fillRect(X - w / 2, Y - w / 2, w, w); c.globalAlpha = 1; return true; }
+    case 'gfire': this.flame(X, Y + 6, 96 * sc * (1 - k * 0.55), th, e.x * 0.013, 1 - k * k); return true;
+    case 'rock': { c.save(); c.translate(X, Math.min(Y, C.FLOOR + 6)); c.rotate(e.spin * e.t); c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; const w = e.w * 0.62, poly = (s, col, oy) => { c.fillStyle = col; c.beginPath(); [[-1, -0.35], [-0.2, -1], [0.85, -0.6], [1, 0.45], [0.1, 1], [-0.8, 0.6]].forEach(q => c.lineTo(q[0] * w * s, q[1] * w * s + oy)); c.closePath(); c.fill(); }; poly(1.25, '#241b18', 0); poly(0.95, '#6b5648', 0); poly(0.5, '#a58a72', -w * 0.25); c.restore(); return true; }
+    case 'sonic': {                                      // حلقة صوت من الفم
+      const r = 26 + k * 230 * sc; c.save(); c.translate(X + e.face * k * 190, Y); c.globalAlpha = 1 - k;
+      [[13, th.c], [5, '#ffffff']].forEach(([w, col]) => { c.strokeStyle = col; c.lineWidth = w * (1 - k * 0.6); c.beginPath(); c.ellipse(0, 0, r * 0.5, r, 0, 0, 6.3); c.stroke(); }); c.restore(); return true;
+    }
+    case 'pow': this.drawPow(X, Y, k, sc, th, e); return true;
+    case 'rays': {
+      const R = rng(e.seed * 131 + 5), g = c.createRadialGradient(X, Y, 0, X, Y, 430 * sc), [r1, g1, b1] = hex(th.l), ez = 1 - Math.pow(1 - k, 3);
+      g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - k)})`); g.addColorStop(0.35, `rgba(${r1},${g1},${b1},${0.6 * (1 - k)})`); g.addColorStop(1, `rgba(${r1},${g1},${b1},0)`);
+      c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.beginPath();
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + R() * 0.3 + k * 0.25, w = 0.02 + R() * 0.07, L = 430 * sc * (0.35 + 0.65 * ez) * (0.5 + R() * 0.5); c.moveTo(X, Y); c.lineTo(X + Math.cos(a - w) * L, Y + Math.sin(a - w) * L); c.lineTo(X + Math.cos(a + w) * L, Y + Math.sin(a + w) * L); c.closePath(); }
+      c.fill(); c.restore(); return true;
+    }
+    case 'gwave': {                                      // موجة على الأرض: حلقة تتمدد وجدار من نوع الضربة عند أطرافها
+      const rx = (50 + (1 - Math.pow(1 - k, 2)) * 470) * sc, y0 = C.FLOOR + 6; c.save(); c.globalAlpha = 1 - k;
+      [[20, th.d], [11, th.c], [4, '#ffffff']].forEach(([w, col]) => { c.strokeStyle = col; c.lineWidth = w * (1 - k * 0.6); c.beginPath(); c.ellipse(X, y0, rx, rx * 0.12, 0, 0, 6.3); c.stroke(); }); c.restore();
+      this.gl(X, y0 - 10, rx * 2.2, 130 * sc, th.c, 0.6 * (1 - k));
+      const R = rng(e.x + 3); for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, d = rx * (1 - (i >> 1) * 0.2), h = 120 * sc * (1 - k) * (1 - (i >> 1) * 0.22); if (h < 8) continue; if (th.k === 'fire' || th.k === 'dark') this.flame(X + s * d, y0 + 4, h, th, i * 0.37, 1); else if (th.k === 'zap') { const z = zig(X + s * d, y0, -1.57 + s * 0.25, h, rng(i * 91 + Math.floor(this.t * 24) * 7)); c.save(); this.bolt2(z, th, 5); c.restore(); } else this.gl(X + s * d, y0 - h * 0.45, 46 * sc, h * 1.5, th.l, 0.8 * (1 - k)); R(); }
+      return true;
+    }
+    case 'crack': {
+      const R = rng(e.seed + 11), a = k > 0.6 ? (1 - k) / 0.4 : 1, gr = Math.min(1, e.t / 0.09); c.save(); c.globalAlpha = a; c.lineJoin = 'miter';
+      const y0 = C.FLOOR + 12, seg = (x1, y1, x2, y2, w1, w2, col) => { const an = Math.atan2(y2 - y1, x2 - x1) + 1.5708, u = Math.cos(an), v = Math.sin(an); c.fillStyle = col; c.beginPath(); c.moveTo(x1 + u * w1, y1 + v * w1); c.lineTo(x2 + u * w2, y2 + v * w2); c.lineTo(x2 - u * w2, y2 - v * w2); c.lineTo(x1 - u * w1, y1 - v * w1); c.closePath(); c.fill(); };
+      for (let i = 0; i < 11; i++) {                       // شقوق تضيق كل ما ابتعدت، مع فرع جانبي
+        const dir = i / 11 * 6.283 + R() * 0.4, L = (70 + R() * 130) * sc * gr; let px = X, py = y0, w = 5;
+        for (let j = 1; j <= 5; j++) { const nx = X + Math.cos(dir) * L * j / 5 + (R() - 0.5) * 22, ny = y0 + Math.sin(dir) * L * j / 5 * 0.24 + (R() - 0.5) * 7, w2 = 5 * (1 - j / 5); seg(px, py, nx, ny, w, w2, '#120c0b'); if (k < 0.55) seg(px, py, nx, ny, w * 0.4, w2 * 0.4, th.c); if (j === 3) seg(nx, ny, nx + (R() - 0.5) * 60, ny + (R() - 0.5) * 16, w2, 0, '#120c0b'); px = nx; py = ny; w = w2; }
+      }
+      c.fillStyle = '#120c0b'; c.beginPath(); for (let i = 0; i < 14; i++) { const q = i / 14 * 6.283, r = (30 + R() * 26) * sc * gr; c.lineTo(X + Math.cos(q) * r, y0 + Math.sin(q) * r * 0.24); } c.closePath(); c.fill(); c.restore(); this.gl(X, C.FLOOR + 6, 260 * sc, 70 * sc, th.c, 0.7 * (1 - k)); return true;
+    }
+  }
+  return false;
+};
+/* الانفجار نفسه: شكله حسب نوع الطاقة */
+P.drawPow = function (X, Y, k, sc, th, e) {
+  const c = this.ctx, R = rng(e.seed * 977 + Math.floor(e.t * 26) * 31), ez = 1 - Math.pow(1 - k, 2.5), kind = e.star ? 'ray' : e.fire ? 'fire' : th.k;
+  this.gl(X, Y, 420 * sc, 420 * sc, th.c, 0.85 * (1 - k));
+  if (kind === 'fire' || kind === 'dark') {
+    const f = Math.min(BN - 1, Math.floor(k * BN)), w = 330 * sc; c.save(); c.imageSmoothingEnabled = false; c.translate(X, Y); c.rotate((e.seed % 4 | 0) * 1.5708 * (e.fire ? 0 : 1)); c.drawImage(boomSpr(th), f * BS, 0, BS, BS, -w / 2, -w / 2, w, w); c.restore();
+  } else if (kind === 'wave') {
+    c.save(); for (let i = 0; i < 3; i++) { const q = clamp(k * 1.25 - i * 0.13, 0, 1); if (!q) continue; c.globalAlpha = 1 - q; [[16, th.c], [6, '#ffffff']].forEach(([w, col]) => { c.strokeStyle = col; c.lineWidth = w * (1 - q * 0.6); c.beginPath(); c.arc(X, Y, 160 * sc * q + 8, 0, 6.3); c.stroke(); }); } c.restore();
+  } else {
+    c.globalAlpha = 1 - k; this.star(X, Y, 130 * sc * (0.4 + ez * 0.7), th.c, e.seed + k * 0.6, 9); this.star(X, Y, 84 * sc * (0.4 + ez * 0.7), th.l, -e.seed - k, 8); this.star(X, Y, 46 * sc * (1.1 - k * 0.6), '#ffffff', k, 7); c.globalAlpha = 1;
+  }
+  if (kind === 'zap' || kind === 'dark') { c.save(); c.lineJoin = 'miter'; const n = sc > 1.2 ? 9 : 5; for (let i = 0; i < n; i++) this.bolt2(zig(X, Y, i / n * 6.283 + R() * 0.6, (90 + R() * 120) * sc * (0.5 + ez * 0.6) * (1 - k * 0.35), R), th, 5.5 * (1 - k * 0.7)); c.restore(); }
+  if (k < 0.18) this.gl(X, Y, 230 * sc, 230 * sc, '#ffffff', 0.9 * (1 - k / 0.18));
+};
+
+/* تعتيم الساحة خلف المقاتلين وقت السوبر: الضربة تبرز */
+P.drawDim = function (m, cam) {
+  const c = this.ctx; c.save(); c.fillStyle = 'rgba(4,5,18,' + 0.56 * m.dim + ')'; c.fillRect(-40, -40, C.W + 80, C.H + 80); c.restore();
+  const f = m.f.find(f => f.state === 'attack' && f.action && f.action.name === 'super' && f.action.frame < 15); if (f) this.gl(f.x - cam, C.FLOOR - 120, 900, 620, SH.themeOf(f.id, true).c, 0.34 * m.dim);
+};
+
+/* هالة المقاتل وقت الكومبو والسوبر: ترسم خلفه، والشخصية نفسها ما تتغير */
+const mk = mkCv(576, 384), mx = mk.getContext('2d');
+P.drawAura = function (m, f, p, X, Y) {
+  const a = f.action, sup = a.name === 'super', th = SH.themeOf(f.id, sup), c = this.ctx, fr = a.t * a.fps, k = clamp(fr / 2, 0, 1) * clamp((16.4 - fr) / 2.5, 0, 1); if (k <= 0) return;
+  const pu = 0.85 + 0.15 * Math.sin(this.t * 26), y = Y + p.dy, b = BB[p.key] && BB[p.key].bb[p.fr - 1], cy = y - (b ? -(b[1] + b[3]) / 2 * S : 130), cx = X + f.face * (b ? (b[0] + b[2]) / 2 * S : 0);
+  this.gl(cx, cy, (sup ? 520 : 340) * pu, (sup ? 560 : 400) * pu, th.c, (sup ? 0.7 : 0.45) * k);
+  const R = rng(Math.floor(this.t * 20) * 13 + f.slot * 5 + 1);
+  if (th.k === 'fire' || th.k === 'dark') { const n = sup ? 9 : 7, w = sup ? 118 : 104; for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1; this.flame(X + u * w, y + 6, (sup ? 235 : 165) * (1.05 - Math.abs(u) * 0.5) * k * (0.9 + 0.2 * Math.sin(this.t * 17 + i * 2.4)), th, i * 0.31, 0.9); } }
+  else if (th.k === 'ray') { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < (sup ? 9 : 5); i++) { const u = (i / (sup ? 8 : 4) * 2 - 1), h = (sup ? 340 : 260) * (1 - Math.abs(u) * 0.45) * (0.8 + 0.3 * Math.sin(this.t * 11 + i * 1.9)); this.gl(X + u * (sup ? 118 : 100), y - h * 0.4, sup ? 42 : 34, h * 1.35, i % 2 ? th.l : th.c, 0.62 * k); } c.restore(); }
+  else if (th.k === 'wave') { c.save(); for (let i = 0; i < 3; i++) { const q = (this.t * 1.7 + i / 3) % 1; c.globalAlpha = (1 - q) * 0.7 * k; c.strokeStyle = i % 2 ? th.l : th.c; c.lineWidth = 7 * (1 - q) + 1; c.beginPath(); c.ellipse(X, y - 130, 60 + q * (sup ? 170 : 90), 120 + q * (sup ? 110 : 60), 0, 0, 6.3); c.stroke(); } c.restore(); }
+  if (th.k === 'zap' || (th.k === 'dark' && sup)) { c.save(); c.lineJoin = 'miter'; for (let i = 0; i < (sup ? 6 : 3); i++) { const s = R() < 0.5 ? -1 : 1; this.bolt2(zig(X + s * (34 + R() * 30), y - 20 - R() * 220, s > 0 ? -1.2 + R() * 1.4 : 4.3 - R() * 1.4, (sup ? 100 : 60) * (0.6 + R() * 0.7) * k, R), th, sup ? 4.5 : 3); } c.restore(); }
+  // حدود متوهجة على شكل الشخصية نفسها
+  const meta = BB[p.key]; if (!meta) return; const im = SH.img(SH.sheetPath(p.key)); if (!im.complete || !im.naturalWidth) return;
+  const hd = meta.hd || 1, sw = meta.cw * hd, sh = meta.ch * hd, i = p.fr - 1; if (mk.width !== sw || mk.height !== sh) { mk.width = sw; mk.height = sh; }
+  mx.globalCompositeOperation = 'source-over'; mx.clearRect(0, 0, sw, sh); mx.drawImage(im, (i % 4) * sw, Math.floor(i / 4) * sh, sw, sh, 0, 0, sw, sh); mx.globalCompositeOperation = 'source-in';
+  const ring = (col, r, al) => { mx.fillStyle = col; mx.fillRect(0, 0, sw, sh); c.globalAlpha = al * k; for (let q = 0; q < 8; q++) c.drawImage(mk, 0, 0, sw, sh, -meta.px + Math.cos(q * 0.7854) * r, -meta.py + Math.sin(q * 0.7854) * r, meta.cw, meta.ch); };
+  c.save(); c.translate(X + p.dx, y); if (p.rot) c.rotate(p.rot * f.face); c.scale(f.face * S, S); c.imageSmoothingEnabled = false;
+  ring(th.c, (sup ? 5.4 : 3.6) * pu, sup ? 0.34 : 0.26); ring(th.l, sup ? 2.4 : 1.7, 0.85); c.restore();
+};
+
+/* وهج وذيل المقذوفات */
+P.projPower = function (p, X, Y) {
+  const th = p.th; if (!th) return; const c = this.ctx, sup = p.lv === 2, w = p.sp.w || 80, dw = p.sp.kind === 'dwave', d = Math.abs(p.x - p.x0), R = rng(Math.floor(this.t * 24) * 17 + p.seed * 100);
+  this.gl(X, Y, (sup ? 2.7 : 2.2) * Math.max(80, w), (sup ? 2.4 : 2) * Math.max(80, Math.min(w, p.h * 1.8)), th.c, sup ? 0.85 : 0.65);
+  if (dw) return;
+  const L = Math.min(d, sup ? 280 : 190); if (L > 12 && !(p.trail && p.trail.h)) {
+    const h = clamp(Math.min(w, p.h * 1.1) * 0.42, 12, 70), g = c.createLinearGradient(X, 0, X - p.face * L, 0), [r, q, b] = hex(th.c), [r2, q2, b2] = hex(th.l);
+    g.addColorStop(0, `rgba(${r2},${q2},${b2},.9)`); g.addColorStop(0.3, `rgba(${r},${q},${b},.6)`); g.addColorStop(1, `rgba(${r},${q},${b},0)`);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.beginPath(); c.moveTo(X, Y - h); c.quadraticCurveTo(X - p.face * L * 0.5, Y - h * 0.7, X - p.face * L, Y); c.quadraticCurveTo(X - p.face * L * 0.5, Y + h * 0.7, X, Y + h); c.closePath(); c.fill(); c.restore();
+    if (th.k === 'fire' || th.k === 'dark') for (let i = 0; i < 3; i++) this.flame(X - p.face * (i * w * 0.16), Y + (i - 1) * h * 0.6, Math.min(L, w * (sup ? 1.5 : 1.25)) * (1 - i * 0.12), th, i * 0.4 + p.seed, 0.92, -p.face * 1.5708);
+  }
+  if (th.k === 'zap') { c.save(); c.lineJoin = 'miter'; for (let i = 0; i < (sup ? 4 : 3); i++) this.bolt2(zig(X, Y, R() * 6.283, Math.max(46, w * 0.75) * (0.7 + R() * 0.5), R), th, 3.4); c.restore(); }
+};
+
+/* ---------- وابل الحبوب: طاقة خضرا لولبية ---------- */
+P.drawVortex = function (x, y, r, th, dir) {              // دوامة لولبية تلف
+  const c = this.ctx, rot = this.t * 15 * (dir || 1); this.gl(x, y, r * 4, r * 4, th.c, 0.8);
+  c.save(); c.translate(x, y); c.lineCap = 'round';
+  [[9, th.d, 0.85], [5, th.c, 1], [2, '#ffffff', 0.95]].forEach(([w, col, al]) => { c.strokeStyle = col; c.globalAlpha = al; for (let k = 0; k < 4; k++) { c.lineWidth = w; c.beginPath(); for (let i = 0; i <= 14; i++) { const q = i / 14, a = rot + k * 1.5708 + q * 3.4, R = r * (0.1 + 0.9 * q); c.lineTo(Math.cos(a) * R * 0.72, Math.sin(a) * R); } c.stroke(); } });
+  c.restore(); this.gl(x, y, r * 1.1, r * 1.1, '#ffffff', 0.9);
+};
+P.drawTorrent = function (p, X, Y) {
+  const c = this.ctx, th = p.th, L = p.d - p.tail, tip = 96, t = p.age, out = p.tail > 0, N = Math.max(8, Math.ceil((L + tip) / 12)), rgb = h => hex(h).join(','), hot = p.th.l;
+  // نص السماكة على طول الطاقة: مدببة عند المقدمة (رأس لولبي) وتضيق عند الذيل بعد ما تطلع
+  const A = u => { const tail = out ? clamp((u + L) / 150, 0.12, 1) : clamp((u + L) / 60, 0.45, 1), nose = u > 0 ? Math.sqrt(Math.max(0, 1 - u / tip)) : 1; return 46 * tail * nose; };
+  this.gl(X - p.face * L * 0.45, Y, L * 1.25 + 260, 330, th.c, 0.75); this.gl(X, Y, 330, 330, th.c, 0.8);
+  c.save(); c.translate(X, Y); c.scale(p.face, 1);
+  const strand = (ph, front, w, col, al) => {              // خيط لولبي: النص القدامي أو الخلفي بس
+    c.globalAlpha = al; c.lineWidth = w; c.strokeStyle = col; c.beginPath(); let pen = false;
+    for (let i = 0; i <= N * 1.5; i++) { const u = -L + (L + tip) * i / (N * 1.5), a = u * 0.026 - t * 27 + ph; if (Math.cos(a) > 0 === front) { const y = Math.sin(a) * A(u) * 1.18; pen ? c.lineTo(u, y) : c.moveTo(u, y); pen = true; } else pen = false; } c.stroke();
+  };
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (let k = 0; k < 3; k++) { strand(k * 2.094, false, 13, th.d, 0.8); strand(k * 2.094, false, 6, th.c, 0.8); }
+  // جسم الطاقة بحواف تتموّج
+  const body = (s, fill, al) => { c.globalAlpha = al; c.fillStyle = fill; c.beginPath(); for (let i = 0; i <= N; i++) { const u = -L + (L + tip) * i / N; c.lineTo(u, -A(u) * s * (1 + 0.16 * Math.sin(u * 0.05 + t * 38))); } for (let i = N; i >= 0; i--) { const u = -L + (L + tip) * i / N; c.lineTo(u, A(u) * s * (1 + 0.16 * Math.sin(u * 0.047 - t * 34 + 2))); } c.closePath(); c.fill(); };
+  body(1, `rgb(${rgb(th.d)})`, 0.72); body(0.78, `rgb(${rgb(th.c)})`, 0.85); body(0.46, `rgb(${rgb(hot)})`, 0.95); body(0.2, '#ffffff', 0.95);
+  // الحبوب تلف مع اللولب
+  const im = SH.img('img/fx/08_pills.png'), pills = []; for (let i = 0; i < 11; i++) { const u = 26 - i * 57 - (i % 3) * 9; if (u < -L + 24) break; const a = u * 0.026 - t * 13 + i * 2.4; pills.push([u, Math.sin(a) * A(u) * 0.92, Math.cos(a), i]); }
+  if (im.complete && im.naturalWidth) { c.globalAlpha = 1; c.imageSmoothingEnabled = false; pills.sort((a, b) => a[2] - b[2]).forEach(([u, y, z, i]) => { const s = (1.5 + z * 0.35) * (i % 6 === 5 ? 1.35 : 1); c.save(); c.translate(u, y); c.rotate(Math.sin(t * 9 + i * 1.7) * 0.7); c.drawImage(im, (i % 6) * 44, 0, 44, 32, -22 * s, -16 * s, 44 * s, 32 * s); c.restore(); }); }
+  for (let k = 0; k < 3; k++) { strand(k * 2.094, true, 12, th.d, 0.9); strand(k * 2.094, true, 7, th.c, 1); strand(k * 2.094, true, 2.6, '#ffffff', 1); }
+  // حلقات لولبية مايلة حوالين الراس
+  c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { const u = -18 - i * 46 + ((t * 260) % 46), r = 62 + i * 9; if (u < -L) continue; c.globalAlpha = 0.75 - i * 0.2; c.strokeStyle = hot; c.lineWidth = 5 - i; c.beginPath(); c.ellipse(u, 0, r * 0.26, r, 0, 0, 6.3); c.stroke(); }
+  c.restore();
+  this.drawVortex(X - p.face * L, Y, out ? 46 : 60, th, p.face);      // دوامة بنهايتها
+  this.gl(X + p.face * 40, Y, 150, 110, '#ffffff', 0.85);
+};
+
+/* ---------- لقطة الوجه قبل السوبر ----------
+   (مكان منتصف الرأس، أعلاه، وأسفل الذقن أو اللحية) في صورة img/portrait/<id>_vs.webp بعرض 640 */
+const HEAD = { '01': [98, 10, 72], '02': [100, 10, 80], '03': [96, 10, 68], '04': [96, 10, 88], '05': [100, 10, 68], '06': [98, 10, 80], '07': [97, 10, 72], '08': [99, 10, 68], '09': [100, 9, 68], '10': [98, 10, 64], '11': [101, 10, 68], '12': [100, 10, 66], '13': [93, 10, 76], '14': [97, 10, 90], '15': [100, 10, 64], '16': [103, 10, 58],
+  '17': [99, 4, 72], '18': [105, 5, 75], '19': [99, 14, 110], '20': [99, 14, 108], '21': [100, 14, 108], '22': [98, 14, 108], '23': [100, 14, 118], '24': [96, 14, 122], '25': [99, 12, 82], '26': [99, 12, 82], '27': [99, 12, 82], '28': [100, 12, 82], '29': [100, 12, 84], '30': [96, 14, 90], '31': [100, 12, 108] };
+/* الوجه مع حدوده البيضا وظله، والكتابة: ينرسمون مرة وحدة ويتخزنون (رسمهم كل لحظة ثقيل على الجوال) */
+const busts = {}, texts = {}, BPAD = 60, TW = 760, TH2 = 460;
+function silOf(col, im) { const c = mkCv(im.naturalWidth, im.naturalHeight), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }
+function bustOf(id, slot, th) {
+  const key = id + slot; if (busts[key]) return busts[key]; const im = SH.img('img/portrait/' + id + '_vs.webp'); if (!im.complete || !im.naturalWidth) return null;
+  const hd = HEAD[id] || [100, 12, 90], U = im.naturalWidth / 200, sc = 408 / ((hd[2] - hd[1]) * U), w = im.naturalWidth * sc, h = Math.min(im.naturalHeight * sc, 640), sh = h / sc, dir = slot ? -1 : 1;
+  const c = mkCv(Math.ceil(w + BPAD * 2), Math.ceil(h + BPAD)), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; const W = silOf('#ffffff', im), put = (i, dx, dy) => x.drawImage(i, 0, 0, im.naturalWidth, sh, BPAD + dx, BPAD + dy, w, h);
+  x.globalAlpha = 0.55; put(silOf(th.c, im), -dir * 34, 6); x.globalAlpha = 1; for (let q = 0; q < 8; q++) put(W, Math.cos(q * 0.7854) * 5, Math.sin(q * 0.7854) * 5); put(im, 0, 0);
+  return busts[key] = { c, ax: BPAD + hd[0] * U * sc, ay: BPAD + hd[1] * U * sc };
+}
+function textOf(name, th) {
+  const key = name + th.c; if (texts[key]) return texts[key]; const c = mkCv(TW, TH2), ctx = c.getContext('2d');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.lineJoin = 'round';
+  let px = 104, lines = wrap(ctx, name, px, 580); const wide = () => { ctx.font = '1000 ' + px + 'px Cairo, sans-serif'; return Math.max(...lines.map(l => ctx.measureText(l).width)); }; if (lines.length > 1) px = 88; while (px > 34 && wide() > 580) px -= 4;
+  const lh = px * 1.08; ctx.font = '1000 ' + px + 'px Cairo, sans-serif'; ctx.translate(TW / 2, TH2 / 2 - (lines.length - 1) * lh / 2);
+  lines.forEach((l, i) => { const y = i * lh; ctx.strokeStyle = '#000'; ctx.lineWidth = 24; ctx.strokeText(l, 5, y + 7); ctx.strokeStyle = th.c; ctx.lineWidth = 11; ctx.strokeText(l, 0, y); ctx.strokeStyle = '#1a0a05'; ctx.lineWidth = 4; ctx.strokeText(l, 0, y); const g = ctx.createLinearGradient(0, y - px * 0.5, 0, y + px * 0.5); g.addColorStop(0.2, '#ffffff'); g.addColorStop(0.8, '#ffe03a'); ctx.fillStyle = g; ctx.fillText(l, 0, y); });
+  return texts[key] = c;
+}
+SH.warmCut = (id, slot) => { const th = SH.themeOf(id, true), sp = SH.SPEC[id]; return Promise.all([SH.img('img/portrait/' + id + '_vs.webp').ready, document.fonts ? document.fonts.load('1000 60px Cairo', 'سوبر') : 0]).then(() => { bustOf(id, slot, th); textOf(sp.super.name, th); if (sp.last) textOf(sp.last.name, th); }).catch(() => {}); };
+const back = t => { const q = clamp(t, 0, 1) - 1; return 1 + 2.4 * q * q * q + 1.4 * q * q; };
+function wrap(ctx, txt, px, max) {                       // سطر واحد إذا يكفي، وإلا سطرين
+  ctx.font = '1000 ' + px + 'px Cairo, sans-serif'; if (ctx.measureText(txt).width <= max || !txt.includes(' ')) return [txt];
+  const w = txt.split(' '); let best = null; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), v = Math.max(ctx.measureText(a).width, ctx.measureText(b).width); if (!best || v < best.v) best = { v, l: [a, b] }; } return best.l;
+}
+P.drawCut = function (cut) {
+  const ctx = this.ctx, W = C.W, H = C.H, D = C.CUT, t = cut.t, th = SH.themeOf(cut.id, true), left = cut.slot === 0, dir = left ? 1 : -1, ch = SH.byId[cut.id];
+  const inn = clamp(t / 0.14, 0, 1), out = clamp((t - (D - 0.2)) / 0.2, 0, 1), k = inn * (1 - out), fx = left ? 370 : W - 370, fy = 320, R = rng(Math.floor(t * 20) * 53 + 9);
+  ctx.save();
+  ctx.fillStyle = 'rgba(3,4,14,' + 0.8 * k + ')'; ctx.fillRect(0, 0, W, H);
+  // خطوط سرعة تتجمع على الوجه
+  ctx.fillStyle = th.c; ctx.globalAlpha = 0.6 * k; ctx.beginPath();
+  for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + R() * 0.12, w = 0.006 + R() * 0.022, r0 = 330 + R() * 170; ctx.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0); ctx.lineTo(fx + Math.cos(a - w) * 1500, fy + Math.sin(a - w) * 1500); ctx.lineTo(fx + Math.cos(a + w) * 1500, fy + Math.sin(a + w) * 1500); ctx.closePath(); } ctx.fill(); ctx.globalAlpha = 1;
+  // الشريط المائل: ينفتح بسرعة ويتسكر على خط
+  const cy = 356, hh = 218 * back(t / 0.2) * (1 - out * out), sk = 34 * dir;
+  const band = (h, pad) => { ctx.beginPath(); ctx.moveTo(-20, cy - h + sk - pad); ctx.lineTo(W + 20, cy - h - sk - pad); ctx.lineTo(W + 20, cy + h - sk + pad); ctx.lineTo(-20, cy + h + sk + pad); ctx.closePath(); };
+  if (hh > 1) {
+    band(hh, 15); ctx.fillStyle = '#ffd62e'; ctx.fill(); band(hh, 7); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.save(); band(hh, 0); ctx.clip();
+    const g = ctx.createLinearGradient(left ? 0 : W, 0, left ? W : 0, 0); g.addColorStop(0, th.d); g.addColorStop(0.3, th.c); g.addColorStop(0.62, th.d); g.addColorStop(1, '#07060f'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const Q = rng(31); for (let i = 0; i < 44; i++) { const y = cy - 240 + Q() * 480, sp = 1500 + Q() * 2300, len = 160 + Q() * 420, x0 = ((Q() * 2200 + t * sp) % 2200) - 460, x = left ? x0 : W - x0 - len, hgt = 2 + Q() * 9; ctx.globalAlpha = 0.16 + Q() * 0.34; ctx.fillStyle = i % 3 ? th.l : '#ffffff'; ctx.save(); ctx.translate(0, (0.5 - x / W) * 2 * sk); ctx.fillRect(x, y, len, hgt); ctx.restore(); }
+    ctx.globalAlpha = 1; ctx.restore();
+    this.gl(fx, fy + 20, 860, 760, th.c, 0.75 * k); this.gl(fx, fy + 20, 520, 520, '#ffffff', 0.3 * k);
+  }
+  // الوجه: يدخل بقوة من جهته، يقرّب ببطء، ويطلع راسه فوق الشريط
+  const bu = bustOf(cut.id, cut.slot, th);
+  if (bu && hh > 1) {
+    const sc = 1 + 0.07 * clamp((t - 0.15) / D, 0, 1), sx = -dir * 900 * (1 - back(t / 0.2)) + dir * (t * 16 + out * out * 1500);
+    ctx.save(); ctx.beginPath(); ctx.moveTo(-20, -20); ctx.lineTo(W + 20, -20); ctx.lineTo(W + 20, cy + hh - sk); ctx.lineTo(-20, cy + hh + sk); ctx.closePath(); ctx.clip();
+    ctx.translate(fx + sx, 78); ctx.scale(sc, sc); ctx.imageSmoothingEnabled = true; ctx.drawImage(bu.c, -bu.ax, -bu.ay); ctx.restore();
+  }
+  // الكتابة
+  const tx = left ? W - 352 : 352, tilt = -Math.atan2(2 * sk, W + 40); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl'; ctx.lineJoin = 'round';
+  const slam = (t0, y, fn) => { const q = clamp((t - t0) / 0.12, 0, 1); if (q <= 0 || out >= 1) return; const z = 1 + (1 - q) * 1.7; ctx.save(); ctx.globalAlpha = q * (1 - out); ctx.translate(tx - dir * out * 500, y); ctx.rotate(tilt); ctx.scale(z, z); fn(); ctx.restore(); };
+  slam(0.16, 228, () => { ctx.fillStyle = '#111'; ctx.fillRect(-172, -35, 352, 76); ctx.fillStyle = '#ffd62e'; ctx.fillRect(-180, -42, 352, 76); ctx.font = '1000 50px Cairo, sans-serif'; ctx.fillStyle = '#111'; ctx.fillText('سوبر كومبو', -4, -2); });
+  slam(0.3, 372, () => { ctx.imageSmoothingEnabled = true; ctx.drawImage(textOf(cut.name, th), -TW / 2, -TH2 / 2); });
+  slam(0.44, 508, () => { ctx.font = '900 38px Cairo, sans-serif'; ctx.strokeStyle = '#000'; ctx.lineWidth = 10; ctx.strokeText(ch.ar, 0, 0); ctx.fillStyle = '#fff'; ctx.fillText(ch.ar, 0, 0); });
+  // وميض البداية، ولحظة نزول الاسم، والنهاية
+  const fl = Math.max(clamp(1 - t / 0.1, 0, 1) * 0.9, t > 0.4 ? clamp(1 - (t - 0.4) / 0.12, 0, 1) * 0.32 : 0, out * out * 0.85); if (fl > 0) { ctx.globalAlpha = fl; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+};
+})(window.SH);

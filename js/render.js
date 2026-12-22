@@ -1,4 +1,4 @@
-/* الشرعيات فايتر — الرسم: الساحة، المقاتلين (شبكة 4×4 لكل تحريكة)، المقذوفات، والمؤثرات بالبيكسل. */
+/* المعهد فايتر (ALMAHAD FIGHTER) — الرسم: الساحة، المقاتلين (شبكة 4×4 لكل تحريكة)، المقذوفات، والمؤثرات بالبيكسل. */
 (function (SH) {
 'use strict';
 const C = SH.C, S = C.S, BB = window.SH_BB || {};
@@ -12,7 +12,7 @@ SH.img = img;
 SH.sheetPath = key => 'img/chars/' + key + (BB[key] && BB[key].hd ? '.webp' : '.png');   // hd: رسمة الملف أكبر من الخلية المنطقية
 /* كل ملفات المقاتل (التحريكات وطبقات المؤثرات) */
 SH.pathsFor = id => Object.keys(BB).filter(k => k.startsWith(id + '_')).map(SH.sheetPath).concat(SH.fxFor(id));
-SH.fxFor = id => +id < 19 ? [] : [...new Set(JSON.stringify(SH.SPEC[id]).match(/img\/fx\/[\w]+\.png/g) || [])];
+SH.fxFor = id => id === '08' ? ['img/fx/08_pills.png'] : +id < 19 ? [] : [...new Set(JSON.stringify(SH.SPEC[id]).match(/img\/fx\/[\w]+\.png/g) || [])];
 SH.COMMON = ['img/fx/tools_sheet.png', 'img/fx/11_skeleton_sheet.png', 'img/fx/15_ball_wolf_sprites.png', 'img/fx/10_sandal_sheet.png', 'img/fx/04_dallah_projectile.png', 'img/fx/03_nose_shaft.png', 'img/fx/03_nose_tip.png',
   'img/fx/18_meteor.png', 'img/fx/18_impact.png', 'img/fx/01_bubbles.png', 'img/fx/01_bubble_burst.png', 'img/fx/10_fingernail.png', 'img/fx/13_red_button.png', 'img/fx/13_muzzle_flash.png', 'img/fx/13_arcade_shot.png', 'img/fx/12_gold_arc.png', 'img/fx/15_flaming_ball.png', 'img/fx/15_fire_spiral_segment.png', 'img/fx/16_blue_gold_sparks.png', 'img/fx/17_cushion_spin.png'];
 SH.preload = function (paths, onprog) {
@@ -157,6 +157,8 @@ class Renderer {
   }
 
   drawFx(m, e, cam) {
+    if (e.t < 0) return;                    // انفجار مؤجل
+    if (this.powerFx && this.powerFx(m, e, cam)) return;
     const ctx = this.ctx, X = e.x - cam, Y = C.FLOOR - e.y, k = e.t / e.life, sc = (e.sc || 1);
     switch (e.k) {
       case 'spark': { const r = 46 * sc * (0.5 + k * 0.7); ctx.globalAlpha = 1 - k; this.star(X, Y, r, e.col || '#fff3a6', k * 1.2, 8); this.star(X, Y, r * 0.55, '#fff', -k, 6); this.glow(X, Y, r * 1.3, e.col || '#ffd23f', 0.5 * (1 - k)); ctx.globalAlpha = 1; break; }
@@ -197,14 +199,19 @@ class Renderer {
     ctx.imageSmoothingEnabled = false;
     const sh = m.shake > 0 ? [(Math.random() - 0.5) * m.shake, (Math.random() - 0.5) * m.shake] : [0, 0];
     ctx.save(); ctx.translate(sh[0], sh[1]);
+    // الهزة: تكبير بسيط يغطي أطراف الشاشة. وتقريب سريع على مكان الضربة
+    if (m.shake > 0) { const z = 1 + m.shake * 0.0022; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
+    if (m.punch) { const q = m.punch, z = 1 + q.a * Math.pow(1 - q.t / q.life, 2), px = clamp(q.x - cam, 200, W - 200), py = C.FLOOR - q.y; ctx.translate(px, py); ctx.scale(z, z); ctx.translate(-px, -py); }
     // الخلفية
     const bg = SH.stageImg(m.stage);
     if (o.noBg) { } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, -cam, 0, C.WORLD, H); else { ctx.fillStyle = '#0b3d1e'; ctx.fillRect(0, 0, W, H); }
     if (o.bgOnly) { ctx.restore(); return; }
+    if (m.dim > 0.01) this.drawDim(m, cam);
     // إنزال المقاتلين على أرضية بعض الساحات (الأرضية في الصورة أوطأ من خط 620)
     const fdy = (SH.STAGE_DY && SH.STAGE_DY[m.stage]) || 0; ctx.save(); if (fdy) ctx.translate(0, fdy);
     // ظلال
     m.f.forEach(f => { if (f.state === 'held') return; const X = f.x - cam, k = 1 - Math.min(1, f.y / 300) * 0.6; ctx.fillStyle = 'rgba(0,0,0,' + 0.32 * k + ')'; ctx.beginPath(); ctx.ellipse(X, C.FLOOR + 4, 70 * k, 14 * k, 0, 0, 6.3); ctx.fill(); });
+    if (!o.noBk) m.fx.forEach(e => { if (e.bk) this.drawFx(m, e, cam); });          // موجات الأرض والشقوق تحت المقاتلين
     // الهياكل والذئاب
     m.ents.forEach(e => this.drawEnt(m, e, cam));
     // الخطوط الخلفية للمقاتلين: اللي يهاجم يترسم فوق
@@ -212,19 +219,22 @@ class Renderer {
     order.forEach(f => this.drawFighter(m, f, cam));
     // المقذوفات
     m.proj.forEach(p => {
-      const X = p.x - cam, Y = C.FLOOR - p.y;
+      const X = p.x - cam, Y = C.FLOOR - p.y; if (p.tor) { this.drawTorrent(p, X, Y); return; }
       if (p.glow || p.burn) this.glow(X, Y, 80, p.glow || '#ff8a3d', 0.55);
+      this.projPower(p, X, Y);
       if (p.floor) { ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(X, C.FLOOR + 4, 60, 10, 0, 0, 6.3); ctx.fill(); ctx.restore(); }
       if (p.trail && p.trail.h) { const im = img('img/fx/15_fire_spiral_segment.png'); if (im.complete && im.naturalWidth) { const d = Math.abs(p.x - p.x0), L = Math.min(p.trail.max, p.trail.start + d * p.trail.grow), th = p.trail.h, bh = (p.sp.w || 150) * 0.28; ctx.save(); ctx.translate(X, Y); ctx.scale(p.face, 1); ctx.globalAlpha = 0.96; ctx.drawImage(im, -L - bh, -th / 2, L, th); ctx.restore(); } }
       let yy = Y; if (p.sp.bob) yy += Math.sin(p.age * 14 + p.seed) * 10;
       this.sprCrop(p.sp, p, X, yy);
     });
-    m.fx.forEach(e => this.drawFx(m, e, cam));
+    m.fx.forEach(e => { if (!e.bk) this.drawFx(m, e, cam); });
     // ضربات الأنف
     m.f.forEach(f => { const a = f.action; if (a && a.nose && f.state === 'attack') this.drawNose(f, a, cam); });
     if (this.debug) this.drawDebug(m, cam);
     ctx.restore();
     ctx.restore();
+    if (m.glare) { const q = m.glare; ctx.save(); ctx.globalAlpha = q.a * (1 - q.t / q.life); ctx.fillStyle = q.col; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    if (m.cut && m.freeze > 0) this.drawCut(m.cut);
   }
 
   /* خلفية صفحة العنوان: أبيض بخطوط سوداء وحمراء مشعّة (على طريقة المجلس فايتر) */
@@ -359,6 +369,7 @@ class Renderer {
     const hidePlayer = vehicle && a.frame >= spec.hide[0] && a.frame <= spec.hide[1];
     // طبقة المركبة تحت اللاعب
     if (vehicle) this.cell(spec.sheet.replace('_fx', '') + '_fx', a.frame, X, Y, f.face, {});
+    if (a && f.state === 'attack' && a.kind === 'special' && !hidePlayer) this.drawAura(m, f, p, X, Y);
     if (!hidePlayer) {
       const alpha = f.invuln > 0 && f.state === 'down' ? 1 : 1;
       if (f.state === 'run' || f.state === 'backdash') { for (let i = 1; i <= 3; i++) this.cell(p.key, p.fr, X - f.face * i * 26, Y + p.dy, f.face, { rot: p.rot, alpha: 0.22 / i, dx: p.dx }); }
@@ -369,6 +380,7 @@ class Renderer {
       this.cell(a.key + '_fx', a.frame, X, Y, f.face, {});
     }
     if (a && f.state === 'attack' && a.bolt) this.drawBolt(a.bolt, cam);
+    if (a && f.state === 'attack' && a.charge) this.drawVortex(a.charge.x - cam, C.FLOOR - a.charge.y, 62, SH.themeOf(f.id, true), -1);
     // هالة الحماية
     if (f.guard && !f.low && f.state !== 'attack') { ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(this.t * 10) * 0.1; ctx.strokeStyle = '#9bd8ff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(X + f.face * 22, Y - 140, 120, -1.1 + (f.face < 0 ? Math.PI : 0), 1.1 + (f.face < 0 ? Math.PI : 0)); ctx.stroke(); ctx.restore(); }
     if (f.state === 'ko' && f.hp <= 0 && m.phase === 'roundover') { }
