@@ -449,7 +449,7 @@ function buildMoves() {
 function buildSettings() {
   const mute = $('muteBtn'), upd = () => { mute.textContent = A.muted ? 'مطفي 🔇' : 'شغّال 🔊'; };
   upd(); mute.onclick = () => { A.setMuted(!A.muted); upd(); };
-  [['volMaster', 'master'], ['volHits', 'hits'], ['volUi', 'ui']].forEach(([id, k]) => { const el = $(id); el.value = A.volume(k); el.oninput = () => A.setVolume(k, +el.value); });
+  [['volMaster', 'master'], ['volMusic', 'music'], ['volHits', 'hits'], ['volUi', 'ui']].forEach(([id, k]) => { const el = $(id); el.value = A.volume(k); el.oninput = () => A.setVolume(k, +el.value); });
   const d = $('diffBtn'), names = { easy: 'سهل', normal: 'عادي', hard: 'صعب' };
   const ud = () => { d.textContent = names[G.diff]; }; ud();
   d.onclick = () => { G.diff = G.diff === 'easy' ? 'normal' : G.diff === 'normal' ? 'hard' : 'easy'; localStorage.setItem('shariyat.diff', G.diff); ud(); };

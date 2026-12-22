@@ -51,9 +51,17 @@
   }
   // الموسيقى تشتغل مباشرة من عنصر الصوت (مو عبر WebAudio): بعض المتصفحات تكتم الموسيقى لو مرّت عبر createMediaElementSource
   function musicVol() { return muted ? 0 : Math.min(1, vol.master / 10 * vol.music / 10 * 0.9); }
-  function music(name) {      // اللعبة بدون موسيقى: مؤثرات وضربات وأصوات المقاتلين بس. لو في مقطوعة شغّالة توقف.
-    init(); musicName = ''; if (player) { player.pause(); }
+  function music(name) {
+    init();
+    if (!name) { musicName = ''; if (player) player.pause(); return; }
+    if (!player) { player = new Audio(); player.loop = true; player.preload = 'auto'; player.volume = musicVol(); }
+    if (name !== musicName) { musicName = name; player.src = 'music/' + name + '.m4a'; }
+    startMusic();
   }
+  // أي لمسة أو ضغطة مفتاح تفتح الصوت (المتصفحات توقفه لين المستخدم يتفاعل) وتشغّل الموسيقى لو كانت متوقفة
+  ['pointerdown', 'keydown', 'touchend', 'click'].forEach(ev => document.addEventListener(ev, () => {
+    try { if (init() && ctx.state !== 'running') ctx.resume(); if (player && musicName && player.paused) startMusic(); } catch (e) {}
+  }, true));
   document.addEventListener('visibilitychange', () => { if (!player) return; if (document.hidden) player.pause(); else startMusic(); });
   function levels() {
     if (player) player.volume = musicVol();
