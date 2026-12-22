@@ -3,7 +3,7 @@
 'use strict';
 const C = SH.C, $ = id => document.getElementById(id), A = window.SHAudio;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحامر', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي' };
+const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحامر', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي', '18': 'غريب' };
 const cv = $('cv'), R = new SH.Renderer(cv), cvTop = $('cvTop'), R2 = new SH.Renderer(cvTop);
 const G = SH.game = { screen: 'title', mode: 'single', picks: [null, null], stage: null, match: null, playing: false, paused: false, intro: null, trainStage: 'primary_religious_institute', diff: localStorage.getItem('shariyat.diff') || 'normal' };
 
@@ -211,13 +211,13 @@ document.addEventListener('click', e => {
 function fullscreen() { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
 
 /* ---------- اختيار المقاتل ---------- */
-const sel = { step: 0, cur: 0 }, N_TILES = 18;
+const sel = { step: 0, cur: 0 }, N_TILES = SH.CHARS.length + 1, RND = SH.CHARS.length;     // آخر خانة: عشوائي
 function movesText(id) { const sp = SH.SPEC[id]; return '<b>كومبو (□ ثم ✕):</b> ' + sp.combo.name + (sp.combo2 ? '<br><b>كومبو ثاني (✕ ثم □):</b> ' + sp.combo2.name : '') + '<br><b>سوبر (△):</b> ' + sp.super.name; }
 function startSelect() {
   G.picks = [null, null]; sel.step = 0; sel.cur = 0; A.music('select');
   const g = $('charGrid'); g.innerHTML = '';
   SH.CHARS.forEach((c, i) => { const t = document.createElement('button'); t.className = 'tile'; t.dataset.i = i; t.innerHTML = '<img src="' + SH.face(c.id) + '" alt=""><span>' + SHORT[c.id] + '</span>'; g.appendChild(t); });
-  const r = document.createElement('button'); r.className = 'tile rnd'; r.dataset.i = 17; r.textContent = '؟'; g.appendChild(r);
+  const r = document.createElement('button'); r.className = 'tile rnd'; r.dataset.i = RND; r.textContent = '؟'; g.appendChild(r);
   g.querySelectorAll('.tile').forEach(t => {
     t.addEventListener('mouseenter', () => { if (!isTouch) { sel.cur = +t.dataset.i; renderSel(); } });
     t.addEventListener('click', () => { const i = +t.dataset.i; if (!isTouch || sel.cur === i) { sel.cur = i; confirmSel(); } else { sel.cur = i; renderSel(); A.play('move'); } });
@@ -229,7 +229,7 @@ function renderSel() {
   const duo = G.mode === 'duo', tr = G.mode === 'training';
   $('selTitle').textContent = sel.step === 0 ? (duo ? 'اللاعب الأول: اختر مقاتلك' : 'اختر مقاتلك') : (duo ? 'اللاعب الثاني: اختر مقاتلك' : tr ? 'اختر الخصم' : 'اختر خصمك');
   $('charGrid').querySelectorAll('.tile').forEach(t => { const i = +t.dataset.i; t.classList.toggle('cur', i === sel.cur); t.classList.toggle('p1', G.picks[0] === (SH.CHARS[i] && SH.CHARS[i].id)); });
-  const hov = sel.cur < 17 ? SH.CHARS[sel.cur].id : null;
+  const hov = sel.cur < RND ? SH.CHARS[sel.cur].id : null;
   const setSide = (side, id, who, isRand) => {
     const el = $(side === 'L' ? 'prevL' : 'prevR'); pv[side].id = id;
     const c = id && SH.byId[id]; el.querySelector('.bust').classList.toggle('rand', !c);
@@ -239,14 +239,14 @@ function renderSel() {
     el.querySelector('.who').textContent = who;
   };
   const p2label = duo ? 'P2' : 'CPU';
-  if (sel.step === 0) { setSide('L', hov, 'P1', sel.cur === 17); setSide('R', null, p2label, false); }
-  else { setSide('L', G.picks[0], 'P1', false); setSide('R', hov, p2label, sel.cur === 17); }
+  if (sel.step === 0) { setSide('L', hov, 'P1', sel.cur === RND); setSide('R', null, p2label, false); }
+  else { setSide('L', G.picks[0], 'P1', false); setSide('R', hov, p2label, sel.cur === RND); }
   $('selGo').textContent = 'اختيار';
 }
 function selKey(e) {
   const c = e.code; let i = sel.cur;
   if (['ArrowRight', 'KeyD'].includes(c)) i = (i + 1) % N_TILES; else if (['ArrowLeft', 'KeyA'].includes(c)) i = (i + N_TILES - 1) % N_TILES;
-  else if (['ArrowDown', 'KeyS'].includes(c)) i = (i + 6) % N_TILES; else if (['ArrowUp', 'KeyW'].includes(c)) i = (i + N_TILES - 6) % N_TILES;
+  else if (['ArrowDown', 'KeyS'].includes(c)) i = i === RND ? 2 : i + 6 < RND ? i + 6 : RND; else if (['ArrowUp', 'KeyW'].includes(c)) i = i === RND ? 14 : i - 6 >= 0 ? i - 6 : RND;
   else if (['Enter', 'Space', 'KeyJ', 'KeyZ', 'KeyL', 'KeyF', 'KeyH'].includes(c)) { confirmSel(); return; }
   else if (c === 'Escape' || c === 'Backspace') { A.play('back'); goBack(); return; }
   else return;
@@ -255,8 +255,8 @@ function selKey(e) {
 $('selGo').addEventListener('click', () => confirmSel());
 function confirmSel() {
   A.play('select');
-  const id = sel.cur < 17 ? SH.CHARS[sel.cur].id : SH.CHARS[Math.floor(Math.random() * 17)].id;
-  if (sel.step === 0) { G.picks[0] = id; sel.step = 1; sel.cur = Math.min(sel.cur, 16); renderSel(); return; }
+  const id = sel.cur < RND ? SH.CHARS[sel.cur].id : SH.CHARS[Math.floor(Math.random() * RND)].id;
+  if (sel.step === 0) { G.picks[0] = id; sel.step = 1; sel.cur = Math.min(sel.cur, RND - 1); renderSel(); return; }
   G.picks[1] = id; startStageSelect();
 }
 $('s-select').addEventListener('click', () => {});

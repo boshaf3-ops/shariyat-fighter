@@ -13,7 +13,7 @@ SH.sheetPath = key => 'img/chars/' + key + '.png';
 /* كل ملفات المقاتل (التحريكات وطبقات المؤثرات) */
 SH.pathsFor = id => Object.keys(BB).filter(k => k.startsWith(id + '_')).map(SH.sheetPath);
 SH.COMMON = ['img/fx/tools_sheet.png', 'img/fx/11_skeleton_sheet.png', 'img/fx/15_ball_wolf_sprites.png', 'img/fx/10_sandal_sheet.png', 'img/fx/04_dallah_projectile.png', 'img/fx/03_nose_shaft.png', 'img/fx/03_nose_tip.png',
-  'img/fx/01_bubbles.png', 'img/fx/01_bubble_burst.png', 'img/fx/10_fingernail.png', 'img/fx/13_red_button.png', 'img/fx/13_muzzle_flash.png', 'img/fx/13_arcade_shot.png', 'img/fx/12_gold_arc.png', 'img/fx/15_flaming_ball.png', 'img/fx/15_fire_spiral_segment.png', 'img/fx/16_blue_gold_sparks.png', 'img/fx/17_cushion_spin.png'];
+  'img/fx/18_meteor.png', 'img/fx/18_impact.png', 'img/fx/01_bubbles.png', 'img/fx/01_bubble_burst.png', 'img/fx/10_fingernail.png', 'img/fx/13_red_button.png', 'img/fx/13_muzzle_flash.png', 'img/fx/13_arcade_shot.png', 'img/fx/12_gold_arc.png', 'img/fx/15_flaming_ball.png', 'img/fx/15_fire_spiral_segment.png', 'img/fx/16_blue_gold_sparks.png', 'img/fx/17_cushion_spin.png'];
 SH.preload = function (paths, onprog) {
   const list = paths.map(img); let done = 0;
   return Promise.all(list.map(i => i.ready.then(() => { done++; if (onprog) onprog(done, list.length); })));
@@ -39,7 +39,7 @@ class Renderer {
       case 'jump': key = id + '_jump'; fr = clamp(Math.floor(f.jumpT * 16) + 1, 1, 16);
         if (f.airAtk) { const b = BB[key] && BB[key].bb[fr - 1], lift = b ? Math.max(0, -b[3]) : 0; key = id + (f.airAtk.kind === 'kick' ? '_kick' : '_punch'); fr = f.airAtk.frame; dy = -lift * S; }
         break;
-      case 'land': key = id + '_jump'; fr = 16; break;
+      case 'land': if (BB[id + '_land']) { key = id + '_land'; fr = 8; } else { key = id + '_jump'; fr = 16; } break;
       case 'attack': key = a.key; fr = a.frame; break;
       case 'hit': fr = 2; rot = -0.12 + Math.sin(f.hurtT * 50) * 0.03; dx = -f.face * 8 + Math.sin(f.hurtT * 70) * 4; break;
       case 'fall': key = id + '_defeat'; fr = 1 + Math.min(8, Math.floor(f.t / 0.5 * 9)); break;
@@ -256,7 +256,17 @@ class Renderer {
 
   drawEnt(m, e, cam) {
     const X = e.x - cam, Yb = C.FLOOR - (e.y || 0);
-    if (e.type === 'skel') {
+    if (e.type === 'meteor') {
+      const X = e.x - cam, Y = C.FLOOR - e.y;
+      if (e.st === 'fall') {
+        this.glow(X, Y - 40, 110, '#9b4dff', 0.55);
+        const im = img('img/fx/18_meteor.png'); if (im.complete && im.naturalWidth) this.crop('img/fx/18_meteor.png', [0, 0, im.naturalWidth, im.naturalHeight], X, Y - 55, 124, 1, -e.face * 0.27);
+      } else {
+        const k = Math.min(1, e.t / 0.35), im = img('img/fx/18_impact.png');
+        this.glow(X, Y - 20, 150 * (0.5 + k), '#b566ff', 0.8 * (1 - k));
+        if (im.complete && im.naturalWidth) this.crop('img/fx/18_impact.png', [0, 0, im.naturalWidth, im.naturalHeight], X, Y - 50 - 20 * k, 150 + 90 * k, 1, 0, false, 1 - k);
+      }
+    } else if (e.type === 'skel') {
       const c = { exit: 0, run: 1 + Math.floor(e.t * 12) % 3, prep: 4, leap: 5, boom: 6, smoke: 7 }[e.st];
       this.sheetCell('img/fx/11_skeleton_sheet.png', '@11_skeleton_sheet', c, X, Yb + (e.st === 'boom' || e.st === 'smoke' ? 60 : 0), e.st === 'boom' ? 280 : e.st === 'smoke' ? 220 : 240, e.face, e.st === 'smoke' ? 0.8 : 1);
     } else if (e.type === 'wolf') {
@@ -303,9 +313,27 @@ class Renderer {
     if (a && f.state === 'attack' && a.kind === 'special' && (spec.layer ? (a.frame >= spec.layer[0] && a.frame <= spec.layer[1]) : (spec.hits || spec.special === 'grab' || spec.special === 'bite'))) {
       this.cell(a.key + '_fx', a.frame, X, Y, f.face, {});
     }
+    if (a && f.state === 'attack' && a.bolt) this.drawBolt(a.bolt, cam);
     // هالة الحماية
     if (f.guard && !f.low && f.state !== 'attack') { ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(this.t * 10) * 0.1; ctx.strokeStyle = '#9bd8ff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(X + f.face * 22, Y - 140, 120, -1.1 + (f.face < 0 ? Math.PI : 0), 1.1 + (f.face < 0 ? Math.PI : 0)); ctx.stroke(); ctx.restore(); }
     if (f.state === 'ko' && f.hp <= 0 && m.phase === 'roundover') { }
+  }
+
+  /* صاعقة كهربائية متعرجة تتغير كل لحظة، طولها حسب بُعد الخصم */
+  drawBolt(b, cam) {
+    const ctx = this.ctx, X = b.x0 - cam, Y = C.FLOOR - b.h0, f = b.face, len = b.len;
+    if (len < 8) return;
+    let s = Math.floor(this.t * 24) * 7919 + 13;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const n = Math.max(2, Math.round(len / 34)), pts = [[X, Y]];
+    for (let i = 1; i < n; i++) pts.push([X + f * len * i / n, Y + (i % 2 ? -1 : 1) * (6 + rnd() * 20)]);
+    pts.push([X + f * len, Y]);
+    const path = list => { ctx.beginPath(); list.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); };
+    const branches = pts.filter((q, i) => i && i % 3 === 0).map(q => [q, [q[0] + f * (14 + rnd() * 22), q[1] + (rnd() < 0.5 ? -1 : 1) * (18 + rnd() * 24)]]);
+    this.glow(X, Y, 70, '#5aa8ff', 0.8); this.glow(X + f * len, Y, 90, '#7fd4ff', 0.9);
+    ctx.save(); ctx.lineJoin = 'miter';
+    [[14, '#2f5fe8'], [8, '#7fd4ff'], [3, '#ffffff']].forEach(([w, col]) => { ctx.strokeStyle = col; ctx.lineWidth = w; path(pts); ctx.lineWidth = w * 0.5; branches.forEach(path); });
+    ctx.restore();
   }
 
   drawDebug(m, cam) {

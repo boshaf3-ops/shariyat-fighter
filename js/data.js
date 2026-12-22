@@ -32,7 +32,8 @@ window.SH = window.SH || {};
     mk('14', 'شيخ صالح نور', 'Sh. Saleh Noor', '#fff3a6', 'solar', 0.64),
     mk('15', 'محمد بوجيري', 'Mohammed Bujairi', '#ff4d4d', 'ammar', 0.88),
     mk('16', 'أحمد موسى', 'Ahmed Musa', '#f5f5f5', 'osama', 1.1),
-    mk('17', 'ناصر الحمادي', 'Nasser Al-Hammadi', '#b07a4a', 'gamer', 0.72)
+    mk('17', 'ناصر الحمادي', 'Nasser Al-Hammadi', '#b07a4a', 'gamer', 0.72),
+    mk('18', 'علي غريب', 'Ali Ghareeb', '#a66bff', 'gale', 0.95)
   ];
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
   SH.STAGE_DY = { pillar_hall: 26 };     // نزول المقاتلين (بكسل) على أرضية الساحة
@@ -132,6 +133,12 @@ window.SH = window.SH || {};
   SP['17'] = {
     combo: { name: 'رمية تكية السيارة', layer: [4, 8], shots: [{ f: 9, spr: { kind: 'cells', src: 'img/fx/17_cushion_spin.png', key: '@17_cushion_spin', n: 8, rate: 16, w: 150 }, speed: 1100, dmg: 18, hit: 'big', fx: 'iron_throw', h: 70 }] },
     super: { name: 'الموتورسيكل', special: 'vehicle', sheet: '17_super_fx', hide: [4, 14], run: [6, 12], dmg: 35, speed: 1700, bike: 1 }
+  };
+  SP['18'] = {
+    // صاعقة من السويتش: تنطلق من الجهاز وتمتد لين توصل الخصم (mz: مكان الجهاز بالنسبة لقدمه، range: أقصى طول)
+    combo: { name: 'صاعقة السويتش', special: 'bolt', dmg: 19, on: [9, 12], mz: [72, -146], range: 780, slow: { 9: 1.7, 10: 1.7, 11: 1.7, 12: 1.7 } },
+    // خمس نيازك بنفسجية: تنزل حول مكان الخصم لحظة الضغط (spread: بُعد كل نيزك عن هذا المكان)
+    super: { name: 'نيازك ستيم ديك', special: 'meteors', from: 6, spread: [-170, 50, -80, 165, 0], gap: 0.12, dmg: 11, speed: 1250, radius: 105, slow: { 9: 1.6, 10: 1.8, 11: 1.8, 12: 1.6 } }
   };
   /* كومبو رشيد الإضافي: ✕ ثم □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه */
   SP['11'].combo2 = { name: 'فزعنا النائم', sheet: 'hug', special: 'hug', bites: [6, 7, 8], biteDmg: 4, dmg: 14, slow: { 5: 1.5, 6: 2, 7: 2, 8: 2, 9: 1.3, 12: 1.4 } };

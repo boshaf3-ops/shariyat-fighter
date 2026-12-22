@@ -217,7 +217,7 @@ class Match {
   }
   updateProj(dt) {
     for (let i = this.proj.length - 1; i >= 0; i--) {
-      const p = this.proj[i]; p.age += dt;
+      const p = this.proj[i]; if (!p) continue; p.age += dt;     // الضربة الأخيرة للشيخ صالح تمسح المقذوفات أثناء اللفة
       p.x += p.vx * dt;
       if (p.g) { p.vy += p.g * dt; p.y -= p.vy * dt; }
       let dead = p.age > p.life || p.x < -200 || p.x > C.WORLD + 200;
@@ -333,6 +333,8 @@ class Match {
       case 'skeleton': this.runSkeleton(f, o, a, fr, dt); break;
       case 'wolves': this.runWolves(f, o, a, fr, dt); break;
       case 'ko': this.runKO(f, o, a, fr, dt); break;
+      case 'bolt': this.runBolt(f, o, a, fr, dt); break;
+      case 'meteors': this.runMeteors(f, o, a, fr, dt); break;
     }
   }
   specialFx(f, o, a, fr, dt) {
@@ -495,10 +497,55 @@ class Match {
       if (L) for (let x = this.cam; x <= this.cam + C.W + 200; x += 240) { this.addFx('flash', x, 120 + (x % 3) * 60, { life: 0.8, sc: 2 }); this.addFx('flash', x + 120, 300, { life: 0.6, sc: 2 }); }
     }
   }
+  /* صاعقة علي غريب (سويتش) */
+  runBolt(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face;
+    if (fr < spec.on[0] || fr > spec.on[1]) { a.bolt = null; return; }
+    if (a.boltT == null) { a.boltT = 0; this.emit('sfx', { s: 'zap', slot: f.slot }); this.shake = Math.max(this.shake, 3); }
+    a.boltT += dt;
+    const x0 = f.x + face * spec.mz[0] * S, h0 = -spec.mz[1] * S;
+    const edge = face > 0 ? C.RIGHT + 120 - x0 : x0 - (C.LEFT - 120);
+    let len = Math.max(0, Math.min(spec.range, edge)) * Math.min(1, a.boltT / 0.1);
+    const dist = (o.x - x0) * face;
+    if (!a.done.hit && this.vulnerable(o) && (o.x - f.x) * face > -20 && dist - HALF <= len && o.y <= h0 + 10 && o.y + o.h >= h0 - 20) {
+      a.done.hit = true;
+      this.strike(f, o, { dmg: spec.dmg, push: 70, stun: 0.5, kd: false, special: true, sfx: 'big', shake: 5, hy: h0 });
+      this.addFx('spark', o.x - face * 10, h0, { life: 0.3, sc: 1.2, col: '#7fd4ff' });
+    }
+    if (a.done.hit) len = Math.max(0, (o.x - x0) * face);
+    a.bolt = { x0, h0, len, face };
+  }
+  /* نيازك علي غريب (ستيم ديك) */
+  runMeteors(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face;
+    if (fr < spec.from) return;
+    if (a.aim == null) { a.aim = clamp((o.x - f.x) * face, 190, 850); a.met = 0; a.metT = 0; this.emit('sfx', { s: 'robot', slot: f.slot }); }
+    a.metT -= dt;
+    if (a.met < spec.spread.length && a.metT <= 0) {
+      const tx = clamp(f.x + face * Math.max(90, a.aim + spec.spread[a.met]), C.LEFT - 60, C.RIGHT + 60);
+      a.met++; a.metT = spec.gap;
+      this.ents.push({ type: 'meteor', owner: f.slot, face, tx, x: tx - face * 213, y: 760, t: 0, st: 'fall', hit: false, last: a.met === spec.spread.length, dmg: spec.dmg, speed: spec.speed, radius: spec.radius });
+    }
+  }
+  meteorStrike(e, att, tgt) {
+    e.hit = true;
+    this.strike(att, tgt, { dmg: e.dmg, push: e.last ? 90 : 14, stun: 0.45, kd: e.last, special: true, sfx: e.last ? 'big' : 'light', burn: 1, shake: 4, hy: Math.max(80, e.y) });
+  }
   updateEnts(dt) {
     for (let i = this.ents.length - 1; i >= 0; i--) {
-      const e = this.ents[i], att = this.f[e.owner], tgt = this.f[1 - e.owner]; e.t += dt;
-      if (e.type === 'skel') {
+      const e = this.ents[i]; if (!e) continue; const att = this.f[e.owner], tgt = this.f[1 - e.owner]; e.t += dt;
+      if (e.type === 'meteor') {
+        if (e.st === 'fall') {
+          e.y -= e.speed * dt; e.x = e.tx - e.face * Math.max(0, e.y) * 0.28;
+          if (e.y <= 0) {
+            e.y = 0; e.st = 'boom'; e.t = 0;
+            if (!e.hit && this.vulnerable(tgt) && Math.abs(tgt.x - e.x) < e.radius && tgt.y < 120) this.meteorStrike(e, att, tgt);
+            this.emit('sfx', { s: e.last ? 'boom_big' : 'iron_slam', slot: e.owner }); this.shake = Math.max(this.shake, e.last ? 8 : 4);
+            this.addFx('ring', e.x, 10, { life: 0.3, sc: 0.9, col: '#c58bff' });
+            for (let k = 0; k < 8; k++) this.addFx('ember', e.x, 20, { life: 0.6, vx: (this.rand() - 0.5) * 380, vy: 100 + this.rand() * 260, col: this.rand() < 0.5 ? '#a66bff' : '#e6c8ff' });
+          } else if (!e.hit && e.y < 250 && this.vulnerable(tgt) && Math.abs(tgt.x - e.x) < HALF + 34 && tgt.y < e.y + 50 && tgt.y + tgt.h > e.y - 40) this.meteorStrike(e, att, tgt);
+        } else if (e.t > 0.35) this.ents.splice(i, 1);
+      } else if (e.type === 'skel') {
         const dist = (tgt.x - e.x) * e.face;
         if (e.st === 'exit') { if (e.t > 0.25) { e.st = 'run'; e.t = 0; } }
         else if (e.st === 'run') {
@@ -658,7 +705,7 @@ class Match {
   specRange(id, name) {
     const s = SH.SPEC[id][name];
     if (s.special === 'nose') return 900; if (s.special === 'vehicle') return 650; if (s.special === 'wolves') return 700; if (s.special === 'grab') return 300;
-    if (s.special === 'skeleton') return 800; if (s.special === 'hug') return 240; if (s.special === 'ko') return s.aura; if (s.special === 'bite') return 330;
+    if (s.special === 'skeleton') return 800; if (s.special === 'bolt') return 720; if (s.special === 'meteors') return 850; if (s.special === 'hug') return 240; if (s.special === 'ko') return s.aura; if (s.special === 'bite') return 330;
     if (s.shots) return name === 'super' ? 800 : 650;
     if (s.hits && s.hits.some(h => h.aura)) return 200;
     if (s.hits && s.hits.every(h => h.reachFx) && s.hits.length === 1) return 200;
