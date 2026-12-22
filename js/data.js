@@ -37,7 +37,15 @@ window.SH = window.SH || {};
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
 
   /* الساحات (1664×720، الأرض عند 620) */
-  SH.STAGES = [{ id: 'primary_religious_institute', ar: 'المعهد الديني الابتدائي' }];   // الساحة الوحيدة حالياً
+  SH.STAGES = [
+    { id: 'primary_religious_institute', ar: 'المعهد الديني الابتدائي' },
+    { id: 'institute_entrance', ar: 'مدخل المعهد' },
+    { id: 'pillar_hall', ar: 'ردهة العمود المزخرف' },
+    { id: 'majlis_lounge', ar: 'المجلس' },
+    { id: 'outdoor_courtyard', ar: 'الفناء الخارجي' },
+    { id: 'elevator_corridor', ar: 'ممر المصعد' },
+    { id: 'expo_hall', ar: 'قاعة المعرض' }
+  ];
 
   /* ---------- الضربات العادية ----------
      f: فريمات الإصابة (1-16). الأضرار والدفع والتوقف من لعبة المجلس. */
