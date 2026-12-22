@@ -155,7 +155,7 @@ window.SH = window.SH || {};
   };
   /* ---------- الـ12 الجدد (19–30): المقذوفات مقصوصة من ألواح الكومبو والسوبر ---------- */
   SP['19'] = {
-    combo: { name: 'كيس الحمام الأسود', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/19_bag.png', w: 90, spin: 9 }, speed: 1100, dmg: 19, hit: 'big', fx: 'iron_throw', h: 56, mz: [134, -151] }] },
+    combo: { name: 'كيس الحمام الأسود', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/19_bag.png', w: 73, spin: 9 }, speed: 1100, dmg: 19, hit: 'big', fx: 'iron_throw', h: 56, mz: [134, -151] }] },
     super: { name: 'استدعاء المرحوم', special: 'summon', at: 5, ai: 850, summon: { kind: 'helper', speed: 620, reach: 170, dmg: [16, 18], run: [['img/fx/19_run1.png', 171, 225], ['img/fx/19_run2.png', 213, 225]], jump: ['img/fx/19_jump.png', 180, 204], punch: [['img/fx/19_punch1.png', 249, 219], ['img/fx/19_punch2.png', 249, 219]] } }
   };
   SP['20'] = {
@@ -163,12 +163,12 @@ window.SH = window.SH || {};
     super: { name: 'روبوت قطع السيارات', special: 'summon', at: 6, ai: 850, run: [1, 4, -420], summon: { kind: 'robot', speed: 760, reach: 150, dmg: [36], run: [['img/fx/20_robot1.png', 231, 234], ['img/fx/20_robot2.png', 207, 231]], bash: ['img/fx/20_bash.png', 249, 213], parts: [['img/fx/20_parts1.png', 141, 84], ['img/fx/20_parts2.png', 186, 90], ['img/fx/20_parts3.png', 216, 87]] } }
   };
   SP['21'] = {
-    combo: { name: 'ريد بول', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/21_can.png', w: 75, spin: 16 }, speed: 1350, dmg: 18, hit: 'big', fx: 'iron_throw', h: 40, mz: [129, -158] }] },
+    combo: { name: 'ريد بول', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/21_can.png', w: 44, spin: 16 }, speed: 1350, dmg: 18, hit: 'big', fx: 'iron_throw', h: 40, mz: [129, -158] }] },
     super: { name: 'لكمة القفاز الأسود', ai: 520, slow: { 3: 1.4, 4: 1.4 }, inv: [6, 11], run: [6, 10, 1700], hits: [{ f: 11, dmg: 36, reach: 215, push: 110, stun: 0.5, sfx: 'big', kd: true, launch: 1.55, shake: 9 }] }
   };
   SP['22'] = {
     combo: { name: 'قمع V60', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/22_cone.png', w: 66, spin: 12 }, speed: 1300, dmg: 19, hit: 'big', fx: 'iron_throw', h: 40, mz: [140, -157] }] },
-    super: { name: 'ثلاثة كتب مدرسية', shots: [{ f: 7, spr: { kind: 'img', src: 'img/fx/22_book1.png', w: 54, spin: 10, orbit: [46, 13, 0.00] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: false }, { f: 8, spr: { kind: 'img', src: 'img/fx/22_book2.png', w: 54, spin: 10, orbit: [46, 13, 2.09] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: false }, { f: 9, spr: { kind: 'img', src: 'img/fx/22_book3.png', w: 39, spin: 10, orbit: [46, 13, 4.18] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: true }] }
+    super: { name: 'ثلاثة كتب مدرسية', shots: [{ f: 7, spr: { kind: 'img', src: 'img/fx/22_book1.png', w: 54, spin: 10, orbit: [46, 13, 0.00] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: false }, { f: 8, spr: { kind: 'img', src: 'img/fx/22_book2.png', w: 39, spin: 10, orbit: [46, 13, 2.09] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: false }, { f: 9, spr: { kind: 'img', src: 'img/fx/22_book3.png', w: 56, spin: 10, orbit: [46, 13, 4.18] }, speed: 900, dmg: 12, hit: 'light', fx: 'swing', h: 60, mz: [110, -125], kd: true }] }
   };
   SP['23'] = {
     combo: { name: 'صرخة الهاتف', shots: [{ f: 9, spr: { kind: 'img', src: 'img/fx/23_wave.png', w: 123, grow: [0.7, 1.15, 600] }, speed: 850, dmg: 18, hit: 'big', fx: 'iron_throw', h: 150, mz: [131, -143] }] },
@@ -192,10 +192,13 @@ window.SH = window.SH || {};
   };
   SP['28'] = {
     combo: { name: 'فنجان القهوة التركية', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/28_cup.png', w: 54, spin: 14 }, speed: 1250, dmg: 18, hit: 'big', fx: 'iron_throw', h: 36, mz: [136, -157] }] },
-    super: { name: 'ضحكة القهوة', ai: 850, run: [1, 4, -1500], slow: { 8: 1.5, 9: 1.5 }, shots: [{ f: 10, spr: { kind: 'img', src: 'img/fx/28_laugh.png', w: 183, grow: [0.7, 1.2, 800] }, speed: 880, dmg: 12, hit: 'light', fx: 'pair', h: 200, mz: [110, -145], push: 90, kd: false }, { f: 12, spr: { kind: 'img', src: 'img/fx/28_laugh.png', w: 183, grow: [0.7, 1.2, 800] }, speed: 880, dmg: 12, hit: 'light', fx: 'pair', h: 200, mz: [110, -145], push: 90, kd: false }, { f: 14, spr: { kind: 'img', src: 'img/fx/28_laugh.png', w: 183, grow: [0.7, 1.2, 800] }, speed: 880, dmg: 12, hit: 'light', fx: 'pair', h: 200, mz: [110, -145], push: 90, kd: true }] }
+    super: { name: 'ضحكة القهوة', special: 'laugh', ai: 850,
+      waves: [[0.3, { spr: { kind: 'dwave', w: 170 }, speed: 820, dmg: 12, hit: 'big', fx: 'zap_fire', h: 220, mz: [66, -148], push: 80, kd: false }],
+              [0.95, { spr: { kind: 'dwave', w: 170 }, speed: 820, dmg: 12, hit: 'big', fx: 'zap_fire', h: 220, mz: [66, -148], push: 80, kd: false }],
+              [1.6, { spr: { kind: 'dwave', w: 170 }, speed: 820, dmg: 12, hit: 'big', fx: 'zap_fire', h: 220, mz: [66, -148], push: 80, kd: true }]] }
   };
   SP['29'] = {
-    combo: { name: 'قلم الشمع', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/29_crayon.png', w: 87 }, speed: 1600, dmg: 17, hit: 'big', fx: 'iron_throw', h: 30, mz: [133, -157] }] },
+    combo: { name: 'قلم الشمع', shots: [{ f: 11, spr: { kind: 'img', src: 'img/fx/29_crayon.png', w: 69 }, speed: 1600, dmg: 17, hit: 'big', fx: 'iron_throw', h: 30, mz: [133, -157] }] },
     super: { name: 'رول أب بنر', slow: { 5: 1.5, 6: 1.5, 7: 1.5 }, shots: [{ f: 10, spr: { kind: 'img', src: 'img/fx/29_banner.png', w: 156, spin: 9 }, speed: 1000, dmg: 35, hit: 'big', fx: 'iron_throw', h: 110, mz: [110, -105], kd: true, big: 1 }] }
   };
   SP['30'] = {

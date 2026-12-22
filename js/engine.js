@@ -341,6 +341,7 @@ class Match {
       case 'meteors': this.runMeteors(f, o, a, fr, dt); break;
       case 'summon': this.runSummon(f, o, a, fr, dt); break;
       case 'butt': this.runButt(f, o, a, fr, dt); break;
+      case 'laugh': this.runLaugh(f, o, a, dt); break;
     }
   }
   specialFx(f, o, a, fr, dt) {
@@ -520,6 +521,33 @@ class Match {
     }
     if (a.done.hit && (!spec.style || spec.stop)) len = Math.max(0, (o.x - x0) * face);
     a.bolt = { x0, h0, len, face, style: spec.style };
+  }
+  /* ضحكة القهوة (نضال): يرجع قفزة، يصب ويشرب، يضحك ويهتز، وموجات ظلامية مكهربة تطلع مع الضحكة.
+     الفريمات تمشي بساعة خاصة: 1-4 قفزة، 5-7 صب، 8-9 شرب، 10-15 دورة الضحك، 16 رجوع. */
+  runLaugh(f, o, a, dt) {
+    const face = a.face, POUR = 0.45, DRINK = 1.25, LAUGH = 1.8, STOP = 4.45, END = 4.65, BEAT = 0.216;   // BEAT = إيقاع «ها» بملف الضحكة
+    a.lt = (a.lt || 0) + dt; const t = a.lt;
+    if (t < POUR) f.x = clamp(f.x - face * 760 * dt, C.LEFT, C.RIGHT);
+    if (t < LAUGH + 1.7) f.invuln = Math.max(f.invuln, 0.08);       // ما ينقطع عليه لين تطلع آخر موجة
+    let fr;
+    if (t < POUR) fr = 1 + Math.min(3, Math.floor(t / POUR * 4));
+    else if (t < DRINK) fr = 5 + Math.floor((t - POUR) / 0.12) % 3;
+    else if (t < LAUGH) fr = t < DRINK + 0.27 ? 8 : 9;
+    else if (t < STOP) fr = 10 + Math.floor(((t - LAUGH - 0.04) / BEAT + 0.5) * 6 + 6) % 6;   // أقصى انثناءة مع كل «ها»
+    else fr = 16;
+    a.frame = fr; a.t = t >= END ? 16 / a.fps + 0.001 : (fr - 0.5) / a.fps;
+    if (t >= POUR && t < DRINK && this.rand() < 0.25) this.addFx('ember', f.x + face * 46 * S, 92 * S + this.rand() * 20, { life: 0.6, vx: (this.rand() - 0.5) * 30, vy: 70 + this.rand() * 50, col: '#f4e6d4' });   // بخار القهوة
+    if (t >= LAUGH && !a.ev.laugh) { a.ev.laugh = 1; this.emit('sfx', { s: 'evil_laugh', slot: f.slot }); }
+    if (t >= LAUGH && t < STOP) {
+      const n = Math.floor((t - LAUGH) / (BEAT * 2));
+      if (a.ev.ha !== n) { a.ev.ha = n; this.addFx('haha', f.x + face * (18 + (n % 3) * 26), 215 * S * 0.9 + (n % 2) * 34, { life: 0.85, vx: face * (30 + (n % 3) * 18), vy: 85, rot: (n % 2 ? 0.14 : -0.14), sc: 1 + (n % 3) * 0.12 }); this.shake = Math.max(this.shake, 2); }
+      this.shake = Math.max(this.shake, 1);
+    }
+    a.spec.waves.forEach(([at, w], i) => {
+      if (a.ev['w' + i] || t < LAUGH + at) return;
+      a.ev['w' + i] = 1; this.spawnProj(f, w, a); this.shake = Math.max(this.shake, 9);
+      this.addFx('ring', f.x + face * 40 * S, 148 * S, { life: 0.35, sc: 1.2, col: '#9b5cff' });
+    });
   }
   /* كتارا كاتيروكي (خالد السيد): قفزة فوق الخصم ونزلة عليه */
   runButt(f, o, a, fr, dt) {

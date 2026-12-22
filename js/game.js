@@ -459,14 +459,16 @@ function buildSettings() {
 function drawPreview(cvs, id, t, face) {
   const ctx = cvs.getContext('2d'); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.imageSmoothingEnabled = false;
   const key = id + '_idle', meta = window.SH_BB[key], im = SH.img(SH.sheetPath(key)); if (!im.complete || !im.naturalWidth) return;
-  const fr = Math.floor(t * 12) % 16, sx = (fr % 4) * 384, sy = Math.floor(fr / 4) * 256, sc = cvs.height / 256 * 1.18;
-  ctx.save(); ctx.translate(cvs.width / 2 + (face < 0 ? 50 : -50) * sc / 1.5, cvs.height - 14); ctx.scale(face * sc, sc); ctx.drawImage(im, sx, sy, 384, 256, -meta.px, -meta.py, 384, 256); ctx.restore();
+  const hd = meta.hd || 1, fr = Math.floor(t * 12) % 16, sx = (fr % 4) * 384 * hd, sy = Math.floor(fr / 4) * 256 * hd, sc = cvs.height / 256 * 1.18;
+  ctx.imageSmoothingEnabled = hd > 1;
+  ctx.save(); ctx.translate(cvs.width / 2 + (face < 0 ? 50 : -50) * sc / 1.5, cvs.height - 14); ctx.scale(face * sc, sc); ctx.drawImage(im, sx, sy, 384 * hd, 256 * hd, -meta.px, -meta.py, 384, 256); ctx.restore();
 }
 function drawWin(cvs, id, t) {
   const ctx = cvs.getContext('2d'); ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.imageSmoothingEnabled = false;
   const key = id + '_victory', meta = window.SH_BB[key], im = SH.img(SH.sheetPath(key)); if (!im.complete || !im.naturalWidth) { SH.preload([SH.sheetPath(key)]); return; }
-  const n = Math.floor(t * 12), fr = n < 16 ? n : 8 + (n - 16) % 8, sx = (fr % 4) * 384, sy = Math.floor(fr / 4) * 256, sc = cvs.height / 256 * 1.18;
-  ctx.save(); ctx.translate(cvs.width / 2 - 60, cvs.height - 14); ctx.scale(sc, sc); ctx.drawImage(im, sx, sy, 384, 256, -meta.px, -meta.py, 384, 256); ctx.restore();
+  const hd = meta.hd || 1, n = Math.floor(t * 12), fr = n < 16 ? n : 8 + (n - 16) % 8, sx = (fr % 4) * 384 * hd, sy = Math.floor(fr / 4) * 256 * hd, sc = cvs.height / 256 * 1.18;
+  ctx.imageSmoothingEnabled = hd > 1;
+  ctx.save(); ctx.translate(cvs.width / 2 - 60, cvs.height - 14); ctx.scale(sc, sc); ctx.drawImage(im, sx, sy, 384 * hd, 256 * hd, -meta.px, -meta.py, 384, 256); ctx.restore();
 }
 
 /* ---------- الحلقة الرئيسية ---------- */

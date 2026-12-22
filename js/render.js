@@ -9,7 +9,7 @@ function img(path) {
   return cache[path];
 }
 SH.img = img;
-SH.sheetPath = key => 'img/chars/' + key + '.png';
+SH.sheetPath = key => 'img/chars/' + key + (BB[key] && BB[key].hd ? '.webp' : '.png');   // hd: رسمة الملف أكبر من الخلية المنطقية
 /* كل ملفات المقاتل (التحريكات وطبقات المؤثرات) */
 SH.pathsFor = id => Object.keys(BB).filter(k => k.startsWith(id + '_')).map(SH.sheetPath).concat(SH.fxFor(id));
 SH.fxFor = id => +id < 19 ? [] : [...new Set(JSON.stringify(SH.SPEC[id]).match(/img\/fx\/[\w]+\.png/g) || [])];
@@ -59,17 +59,18 @@ class Renderer {
     const meta = BB[key]; if (!meta) return;
     const im = cache[SH.sheetPath(key)] || img(SH.sheetPath(key)); if (!im.complete || !im.naturalWidth) return;
     o = o || {};
-    const cw = meta.cw, ch = meta.ch, i = fr - 1, sx = (i % 4) * cw, sy = Math.floor(i / 4) * ch;
-    const ctx = this.ctx, sc = S * (o.sc || 1);
+    const cw = meta.cw, ch = meta.ch, hd = meta.hd || 1, sw = cw * hd, sh = ch * hd, i = fr - 1, sx = (i % 4) * sw, sy = Math.floor(i / 4) * sh;
+    const ctx = this.ctx, sc = S * (o.sc || 1), smooth = hd > 1 && Math.abs(sc - hd) > 0.01;
     ctx.save(); ctx.translate(x + (o.dx || 0), y + (o.dy || 0)); if (o.rot) ctx.rotate(o.rot * face); ctx.scale(face * sc, sc);
     ctx.globalAlpha = o.alpha == null ? 1 : o.alpha;
+    if (smooth) ctx.imageSmoothingEnabled = true;
     if (o.tint) {
-      tmp.width = cw; tmp.height = ch; tctx.clearRect(0, 0, cw, ch); tctx.imageSmoothingEnabled = false;
-      tctx.drawImage(im, sx, sy, cw, ch, 0, 0, cw, ch);
-      tctx.globalCompositeOperation = 'source-atop'; tctx.fillStyle = o.tint; tctx.fillRect(0, 0, cw, ch); tctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(im, sx, sy, cw, ch, -meta.px, -meta.py, cw, ch);
-      ctx.drawImage(tmp, 0, 0, cw, ch, -meta.px, -meta.py, cw, ch);
-    } else ctx.drawImage(im, sx, sy, cw, ch, -meta.px, -meta.py, cw, ch);
+      tmp.width = sw; tmp.height = sh; tctx.clearRect(0, 0, sw, sh); tctx.imageSmoothingEnabled = false;
+      tctx.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+      tctx.globalCompositeOperation = 'source-atop'; tctx.fillStyle = o.tint; tctx.fillRect(0, 0, sw, sh); tctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(im, sx, sy, sw, sh, -meta.px, -meta.py, cw, ch);
+      ctx.drawImage(tmp, 0, 0, sw, sh, -meta.px, -meta.py, cw, ch);
+    } else ctx.drawImage(im, sx, sy, sw, sh, -meta.px, -meta.py, cw, ch);
     ctx.restore();
   }
   /* يقص صندوق الحدود من خلية ويرسمه في المنتصف (للمقذوفات) */
@@ -85,6 +86,7 @@ class Renderer {
     if (spr.wobble) rot = Math.sin(t * 10) * 0.08;
     if (spr.kind === 'tools') { const b = BB['@tools_sheet'].bb[spr.cell], i = spr.cell; const org = [(i % 4) * 384, Math.floor(i / 4) * 256]; this.crop('img/fx/tools_sheet.png', [b[0] + org[0], b[1] + org[1], b[2] + org[0], b[3] + org[1]], x, y, spr.w, face, rot, false); }
     else if (spr.kind === 'cells') { const meta = BB[spr.key], c = Math.floor(t * spr.rate) % spr.n, b = meta.bb[c]; if (!b) return; const org = [(c % 4) * 384, Math.floor(c / 4) * 256]; this.crop(spr.src, [b[0] + org[0], b[1] + org[1], b[2] + org[0], b[3] + org[1]], x, y, spr.w, face, 0, true); }
+    else if (spr.kind === 'dwave') this.drawDWave(p, x, y, spr);
     else if (spr.kind === 'img') {
       const im = img(spr.src); let w = spr.w;
       if (spr.grow) w *= spr.grow[0] + (spr.grow[1] - spr.grow[0]) * Math.min(1, Math.abs(p.x - p.x0) / spr.grow[2]);
@@ -93,12 +95,50 @@ class Renderer {
     }
     else if (spr.kind === 'fx') {
       const meta = BB[spr.key], k = spr.frames[Math.floor(t * 14) % spr.frames.length], b = meta.bb[k - 1] || meta.bb[spr.frames[0] - 1]; if (!b) return;
-      const i = k - 1, org = [(i % 4) * meta.cw, Math.floor(i / 4) * meta.ch];
-      this.crop(SH.sheetPath(spr.key), [b[0] + meta.px + org[0], b[1] + meta.py + org[1], b[2] + meta.px + org[0], b[3] + meta.py + org[1]], x, y, spr.w, face, rot, spr.noflip);
+      const i = k - 1, org = [(i % 4) * meta.cw, Math.floor(i / 4) * meta.ch], hd = meta.hd || 1;
+      this.crop(SH.sheetPath(spr.key), [b[0] + meta.px + org[0], b[1] + meta.py + org[1], b[2] + meta.px + org[0], b[3] + meta.py + org[1]].map(v => v * hd), x, y, spr.w, face, rot, spr.noflip);
     } else if (spr.kind === 'ball') {
       const c = spr.cells[Math.floor(t * 12) % spr.cells.length], b = BB['@15_ball_wolf_sprites'].bb[c], org = [(c % 4) * 384, Math.floor(c / 4) * 256];
       this.crop('img/fx/15_ball_wolf_sprites.png', [b[0] + org[0], b[1] + org[1], b[2] + org[0], b[3] + org[1]], x, y, spr.w, face, rot, false);
     }
+  }
+  /* الموجة الظلامية المكهربة (ضحكة نضال): أهلّة سودا وبنفسجية، صواعق ترتعش، وتحتها ترددات الصوت البرتقالية */
+  drawDWave(p, x, y, spr) {
+    const ctx = this.ctx, grow = 0.72 + 0.5 * Math.min(1, Math.abs(p.x - p.x0) / 650), H = 118 * grow, W = spr.w * grow * 0.5;
+    let s = Math.floor(p.age * 22) * 7919 + Math.floor(p.seed * 997) + 17;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    ctx.save(); ctx.translate(x, y); ctx.scale(p.face, 1); ctx.lineJoin = 'miter';
+    // عتمة حول الموجة
+    ctx.save(); ctx.scale(0.62, 1.12); const g = ctx.createRadialGradient(0, 0, 8, 0, 0, H * 1.15);
+    g.addColorStop(0, 'rgba(16,2,34,.85)'); g.addColorStop(0.6, 'rgba(46,8,92,.5)'); g.addColorStop(1, 'rgba(46,8,92,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, H * 1.15, 0, 6.3); ctx.fill(); ctx.restore();
+    // ترددات الصوت البرتقالية بالمقدمة
+    ctx.strokeStyle = '#ffb648'; ctx.lineWidth = 5; ctx.setLineDash([9, 9]);
+    for (let k = 0; k < 2; k++) { ctx.globalAlpha = 0.85 - k * 0.3; ctx.beginPath(); ctx.ellipse(W * 0.2 + k * 26, 0, W * 0.8, H * (0.82 - k * 0.14), 0, -1.05, 1.05); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // ثلاثة أهلّة ظلامية
+    const moon = (ox, h, thick, core) => {
+      ctx.beginPath(); ctx.moveTo(ox - W * 0.45, -h); ctx.quadraticCurveTo(ox + W * 1.05, 0, ox - W * 0.45, h);
+      ctx.quadraticCurveTo(ox + W * 1.05 - thick * 2.1, 0, ox - W * 0.45, -h); ctx.closePath();
+      ctx.fillStyle = core; ctx.fill(); ctx.strokeStyle = '#8a3cff'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#d9b8ff'; ctx.lineWidth = 2; ctx.stroke();
+    };
+    moon(-W * 0.95, H * 0.62, W * 0.22, 'rgba(24,6,46,.8)'); moon(-W * 0.45, H * 0.82, W * 0.34, '#160428'); moon(W * 0.1, H, W * 0.5, '#0b0116');
+    // الكهرباء
+    const bolt = (pts) => [[11, 'rgba(137,66,255,.55)'], [5, '#7fe3ff'], [2, '#ffffff']].forEach(([w, c]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); });
+    const front = t => { const u = 1 - t, ax = W * 0.1 - W * 0.45, cx = W * 1.15; return [u * u * ax + 2 * u * t * cx + t * t * ax, -H * u * u + H * t * t]; };
+    for (let k = 0; k < 3; k++) {
+      const a = k / 3 + rnd() * 0.08, pts = [];
+      for (let i = 0; i <= 5; i++) { const q = front(a + i / 5 * 0.3); pts.push([q[0] + (rnd() - 0.5) * 30, q[1] + (rnd() - 0.5) * 18]); }
+      bolt(pts);
+    }
+    for (let k = 0; k < 3; k++) {                                   // فروع تطلع من الموجة
+      let [px, py] = front(0.15 + rnd() * 0.7); const dir = rnd() < 0.5 ? -1 : 1, pts = [[px, py]];
+      for (let i = 0; i < 3; i++) { px += dir * (12 + rnd() * 22); py += (rnd() - 0.5) * 46; pts.push([px, py]); }
+      bolt(pts);
+    }
+    // شرارات ظلامية تتطاير وراها
+    for (let k = 0; k < 14; k++) { const sz = 4 + Math.floor(rnd() * 7); ctx.fillStyle = k % 3 === 0 ? '#c79bff' : k % 3 === 1 ? '#3a0d6e' : '#12021f'; ctx.fillRect(-W * (0.6 + rnd() * 1.5), (rnd() - 0.5) * H * 1.7, sz, sz); }
+    ctx.restore();
   }
   sheetCell(file, key, c, x, yBottom, h, face, alpha) {
     const b = BB[key].bb[c]; if (!b) return; const org = [(c % 4) * 384, Math.floor(c / 4) * 256], bh = b[3] - b[1], sc = h / bh;
@@ -121,6 +161,13 @@ class Renderer {
     switch (e.k) {
       case 'spark': { const r = 46 * sc * (0.5 + k * 0.7); ctx.globalAlpha = 1 - k; this.star(X, Y, r, e.col || '#fff3a6', k * 1.2, 8); this.star(X, Y, r * 0.55, '#fff', -k, 6); this.glow(X, Y, r * 1.3, e.col || '#ffd23f', 0.5 * (1 - k)); ctx.globalAlpha = 1; break; }
       case 'ring': { ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = e.col || '#fff'; ctx.lineWidth = 8 * (1 - k) + 2; ctx.beginPath(); ctx.arc(X, Y, 20 + k * 110 * sc, 0, 6.3); ctx.stroke(); ctx.restore(); break; }
+      case 'haha': {                                              // «ها ها» تطلع من فمه وهو يضحك
+        const pop = Math.min(1, e.t / 0.1);
+        ctx.save(); ctx.translate(X, Y); ctx.rotate(e.rot || 0); ctx.scale(sc * (0.6 + 0.4 * pop), sc * (0.6 + 0.4 * pop)); ctx.globalAlpha = Math.min(1, (1 - k) * 2.2);
+        ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '1000 46px Cairo, sans-serif'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#1a0433'; ctx.lineWidth = 11; ctx.strokeText('ها ها', 0, 0); ctx.strokeStyle = '#8a3cff'; ctx.lineWidth = 4; ctx.strokeText('ها ها', 0, 0); ctx.fillStyle = '#ffe27a'; ctx.fillText('ها ها', 0, 0);
+        ctx.restore(); break;
+      }
       case 'ember': case 'pill': { const s = e.k === 'pill' ? 11 : (5 * (1 - k) + 2); ctx.globalAlpha = 1 - k * 0.8; ctx.fillStyle = e.col || '#ffb02e'; ctx.fillRect(X - s / 2, Y - s / 2, s, s); if (e.k === 'ember') this.glow(X, Y, 14, e.col || '#ff8a3d', 0.35 * (1 - k)); ctx.globalAlpha = 1; break; }
       case 'drop': { ctx.globalAlpha = 1 - k * 0.6; ctx.fillStyle = e.col || '#c9822f'; ctx.fillRect(X - 3, Y - 4, 6, 9); ctx.globalAlpha = 1; break; }
       case 'steam': { ctx.globalAlpha = 0.45 * (1 - k); ctx.fillStyle = '#fff'; const r = 10 + k * 28; ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1; break; }
