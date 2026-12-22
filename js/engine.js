@@ -72,16 +72,17 @@ class Match {
       f.energy = clamp(f.energy + 3, 0, 100);
     } else {
       const spec = SH.SPEC[f.id][name]; if (!spec) return false;
-      if (name === 'super') {
-        if (f.energy < C.SUPER_COST) { if (f.human) this.emit('noenergy'); return false; }
-        f.energy -= C.SUPER_COST; this.freeze = 0.55; this.superBy = f.slot; this.superName = spec.name; this.emit('super', { slot: f.slot, name: spec.name });
+      if (name === 'super' || name === 'last') {
+        if (name === 'super') { if (f.energy < C.SUPER_COST) { if (f.human) this.emit('noenergy'); return false; } f.energy -= C.SUPER_COST; }
+        this.freeze = 0.55; this.superBy = f.slot; this.superName = spec.name; this.emit('super', { slot: f.slot, name: spec.name });
       } else { f.energy = clamp(f.energy + 10, 0, 100); this.emit('combo', { slot: f.slot }); }
       a = { name, kind: 'special', spec, r: spec, key: f.id + '_' + (spec.sheet || name), fps: 16, spd: C.SPECIAL_SPEED, rate: 1, t: 0, frame: 1, done: {}, face: f.face, ev: {} };
+      if (name === 'last') a.name = 'super';      // الضربة الأخيرة تتصرف مثل السوبر في بقية القواعد
       if (spec.inv) a.inv = spec.inv;
       if (spec.shout) this.emit('shout', { slot: f.slot, text: spec.shout });
     }
     f.state = 'attack'; f.t = 0; f.vx = 0; f.guard = false; f.buffer = null; f.action = a;
-    this.emit('swing', { slot: f.slot, name: a.kind === 'basic' ? 'basic' : name, id: f.id });
+    this.emit('swing', { slot: f.slot, name: a.kind === 'basic' ? 'basic' : a.name, id: f.id });
     return true;
   }
   jump(f, dir) {
@@ -131,6 +132,7 @@ class Match {
     const blocked = this.blocking(tgt) && !r.unblockable;
     let dmg = r.dmg; if (blocked) dmg = Math.max(1, Math.round(dmg * 0.25));
     tgt.hp = Math.max(0, tgt.hp - dmg); tgt.flash = 0.10;
+    if (tgt.hp <= 0 && tgt.id === '14' && !r.noLast && this.lastStandOK(tgt, att)) { this.lastStand(tgt, att); return true; }   // الشيخ صالح ما ينهزم
     if (!(att.action && att.action.name === 'super')) att.energy = clamp(att.energy + (r.special ? 6 : r.gain || 8), 0, 100);
     tgt.energy = clamp(tgt.energy + (blocked ? 8 : 5), 0, 100);
     const hy = r.hy != null ? r.hy : (tgt.y + (tgt.h * 0.62));
@@ -156,6 +158,15 @@ class Match {
     if (kd) this.knockdown(tgt, dir, r.launch || (tgt.hp <= 0 ? 1.2 : 1), r.push);
     else { tgt.state = 'hit'; tgt.t = 0; tgt.stun = r.stun || 0.3; tgt.vx = dir * (r.push || 24) * 5; tgt.y = Math.max(0, tgt.y); tgt.vy = 0; tgt.hurtT = 0; }
     return true;
+  }
+  lastStandOK(f, o) { return !!(SH.SPEC[f.id] && SH.SPEC[f.id].last) && (this.phase === 'fight' || this.training) && o && o.hp > 0; }
+  // الشيخ صالح نور: لما يوصل للهزيمة يطلق ضربة شاملة تغطي الشاشة وتقضي على الخصم مهما كانت صحته
+  lastStand(f, att) {
+    f.hp = 1; f.lastRound = this.round; f.energy = 100;
+    f.state = 'idle'; f.stun = 0; f.y = 0; f.vy = 0; f.vx = 0; f.chain = 0; f.hits = 0; f.guard = false; f.held = null; f.buffer = null; f.pending = null; f.action = null; f.burn = 0; f.hot = 0; f.invuln = 6;
+    if (att && att.state === 'attack') { att.state = 'idle'; att.action = null; att.vx = 0; }
+    this.proj.length = 0; this.ents.length = 0; this.hitstop = 0;
+    this.begin(f, 'last', true);
   }
   knockdown(t, dir, power, push) {
     t.state = 'fall'; t.t = 0; t.stun = 0; t.guard = false; t.chain = 0; t.action = null; t.held = null;
@@ -469,15 +480,20 @@ class Match {
   }
   /* انفجار الشيخ صالح */
   runKO(f, o, a, fr, dt) {
+    const L = !!a.spec.last;
     if (fr >= 8 && fr <= 12 && !a.ev.ko) {
       if (fr >= 9) a.ev.ko = 1;
-      if (this.vulnerable(o) && Math.abs(o.x - f.x) <= a.spec.aura + HALF && o.y < 200) {
+      if (L || (this.vulnerable(o) && Math.abs(o.x - f.x) <= a.spec.aura + HALF && o.y < 200)) {
         a.ev.ko = 1;
-        o.hp = 1; this.strike(f, o, { dmg: 999, push: 120, stun: 0.6, kd: true, special: true, sfx: 'big', launch: 1.6, shake: 12, unblockable: true, hy: 160 });
+        if (L) { if (['fall', 'down', 'getup', 'held', 'ko', 'win'].includes(o.state)) { o.state = 'idle'; o.held = null; o.y = 0; o.vy = 0; } o.invuln = 0; }
+        o.hp = 1; this.strike(f, o, { dmg: 999, push: 120, stun: 0.6, kd: true, special: true, sfx: 'big', launch: 1.6, shake: L ? 20 : 12, unblockable: true, hy: 160, noLast: true });
         this.addFx('flash', o.x, 160, { life: 0.6 });
       }
     }
-    if (fr === 8 && !a.ev.boom) { a.ev.boom = 1; this.emit('sfx', { s: 'boom_big', slot: f.slot }); this.addFx('flash', f.x, 160, { life: 0.5 }); this.shake = Math.max(this.shake, 10); }
+    if (fr === 8 && !a.ev.boom) {
+      a.ev.boom = 1; this.emit('sfx', { s: 'boom_big', slot: f.slot }); this.addFx('flash', f.x, 160, { life: 0.5 }); this.shake = Math.max(this.shake, L ? 22 : 10);
+      if (L) for (let x = this.cam; x <= this.cam + C.W + 200; x += 240) { this.addFx('flash', x, 120 + (x % 3) * 60, { life: 0.8, sc: 2 }); this.addFx('flash', x + 120, 300, { life: 0.6, sc: 2 }); }
+    }
   }
   updateEnts(dt) {
     for (let i = this.ents.length - 1; i >= 0; i--) {
@@ -535,6 +551,7 @@ class Match {
       return;
     }
     if (f.state === 'ko' || f.state === 'win') { f.guard = false; this.applyVx(f, dt, 9); return; }
+    if (f.hp <= 0 && f.id === '14' && f.state !== 'ko' && f.state !== 'down' && this.lastStandOK(f, o)) { this.lastStand(f, o); return; }
     if (f.hp <= 0 && f.state !== 'fall' && f.state !== 'ko' && f.state !== 'down') this.knockdown(f, -f.face, 1.2);
 
     const away = f.face === 1 ? inp.left : inp.right;
@@ -712,6 +729,10 @@ class Match {
     if (this.phase === 'fight' && !this.training) {
       this.timer -= dt;
       const dead = this.f.findIndex(f => f.hp <= 0);
+      if (dead < 0 && this.timer <= 0) {       // انتهى الوقت والشيخ صالح متأخر: ما ينهزم بالوقت بعد
+        const k = this.f.findIndex(f => f.id === '14' && f.hp > 0 && f.hp < this.f[1 - f.slot].hp && f.lastRound !== this.round);
+        if (k >= 0 && this.lastStandOK(this.f[k], this.f[1 - k])) { this.lastStand(this.f[k], null); this.timer = 6; }
+      }
       if (dead >= 0 || this.timer <= 0) this.endRound(dead);
     } else if (this.phase === 'roundover') {
       if (this.pt >= 3.2) { if (this.winner >= 0) { this.phase = 'over'; this.pt = 0; this.emit('over', { winner: this.winner }); } else this.startRound(); }

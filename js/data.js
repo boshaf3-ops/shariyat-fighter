@@ -118,7 +118,8 @@ window.SH = window.SH || {};
   };
   SP['14'] = {
     combo: { name: 'هالة النور', hits: [{ f: 9, dmg: 17, aura: 190, push: 70, stun: 0.45, sfx: 'big', kd: false }, { f: 11, dmg: 4, aura: 190, push: 10, stun: 0.3, sfx: 'light' }] },
-    super: { name: 'الانفجار النوري القاضي', special: 'ko', aura: 300 }
+    super: { name: 'الانفجار النوري القاضي', special: 'ko', aura: 300 },
+    last: { name: 'الضربة الأخيرة: الانفجار النوري الشامل', special: 'ko', sheet: 'super', aura: 4000, last: true }   // تنطلق تلقائياً قبل ما يُهزم، وتغطي الشاشة كاملة
   };
   SP['15'] = {
     combo: { name: 'الشوتة النارية', layer: [1, 7], shots: [{ f: 8, spr: { kind: 'img', src: 'img/fx/15_flaming_ball.png', w: 150, spin: 0 }, speed: 1500, dmg: 20, hit: 'big', fx: 'flame', burn: 1, h: 46, mz: [170, -94], ball: 1, trail: { start: 110, grow: 0.9, max: 720, h: 86 } }] },
