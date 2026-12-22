@@ -45,7 +45,8 @@ window.SH = window.SH || {};
     mk('27', 'أحمد عبد الستار', 'Ahmed Abdulsattar', '#8fa8ff', 'solar', 0.9),
     mk('28', 'نضال', 'Nidal', '#3fd1d8', 'gale', 0.82),
     mk('29', 'سيد ربيع', 'Sayed Rabie', '#ffe3a1', 'ai', 1.08),
-    mk('30', 'مروان', 'Marwan', '#e06a6a', 'ammar', 1.0)
+    mk('30', 'مروان', 'Marwan', '#e06a6a', 'ammar', 1.0),
+    mk('31', 'خالد السيد', 'Khalid Al-Sayed', '#4fb7ff', 'gale', 0.88)
   ];
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
   SH.STAGE_DY = { pillar_hall: 26 };     // نزول المقاتلين (بكسل) على أرضية الساحة
@@ -200,6 +201,12 @@ window.SH = window.SH || {};
   SP['30'] = {
     combo: { name: 'الرشاش الطويل بالمنظار', slow: { 6: 1.5 }, shots: [{ f: 7, spr: { kind: 'img', src: 'img/fx/30_bullet.png', w: 30 }, speed: 2400, dmg: 6, hit: 'light', fx: 'zap_fire', h: 26, mz: [126, -158], muz: 1, kd: false }, { f: 9, spr: { kind: 'img', src: 'img/fx/30_bullet.png', w: 30 }, speed: 2400, dmg: 6, hit: 'light', fx: 'zap_fire', h: 26, mz: [126, -158], muz: 1, kd: false }, { f: 11, spr: { kind: 'img', src: 'img/fx/30_bullet.png', w: 30 }, speed: 2400, dmg: 6, hit: 'light', fx: 'zap_fire', h: 26, mz: [126, -158], muz: 1, kd: true }] },
     super: { name: 'شعاع القناع البصري', special: 'bolt', style: 'visor', dmg: 34, kd: true, on: [8, 12], mz: [14, -156], range: 1500, slow: { 5: 1.6, 6: 1.6, 7: 1.6 } }
+  };
+  SP['31'] = {
+    // شعاع أزرق من الكفين، يطول لين يوصل الخصم (mz: مكان الكفين بالنسبة لقدمه)
+    combo: { name: 'شعاع الطاقة الأزرق', special: 'bolt', style: 'ki', stop: true, dmg: 19, on: [8, 13], mz: [104, -127], range: 900, slow: { 8: 1.4, 9: 1.5, 10: 1.6, 11: 1.6, 12: 1.5 } },
+    // كتارا كاتيروكي: يقفز فوق الخصم وينزل عليه (at: من فريم الإقلاع لفريم النزول، jump: أبعد مسافة)
+    super: { name: 'كتارا كاتيروكي', special: 'butt', dmg: 36, at: [4, 11], reach: 150, jump: 700, lift: 120, inv: [4, 10], ai: 620, slow: { 6: 1.4, 7: 1.6, 8: 1.6, 9: 1.3, 12: 1.5 } }
   };
   /* كومبو رشيد الإضافي: ✕ ثم □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه */
   SP['11'].combo2 = { name: 'فزعنا النائم', sheet: 'hug', special: 'hug', bites: [6, 7, 8], biteDmg: 4, dmg: 14, slow: { 5: 1.5, 6: 2, 7: 2, 8: 2, 9: 1.3, 12: 1.4 } };

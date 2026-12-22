@@ -340,6 +340,7 @@ class Match {
       case 'bolt': this.runBolt(f, o, a, fr, dt); break;
       case 'meteors': this.runMeteors(f, o, a, fr, dt); break;
       case 'summon': this.runSummon(f, o, a, fr, dt); break;
+      case 'butt': this.runButt(f, o, a, fr, dt); break;
     }
   }
   specialFx(f, o, a, fr, dt) {
@@ -515,10 +516,37 @@ class Match {
     if (!a.done.hit && this.vulnerable(o) && (o.x - f.x) * face > -20 && dist - HALF <= len && o.y <= h0 + 10 && o.y + o.h >= h0 - 20) {
       a.done.hit = true;
       this.strike(f, o, { dmg: spec.dmg, push: 70, stun: 0.5, kd: !!spec.kd, special: true, sfx: 'big', shake: 5, hy: h0 });
-      this.addFx('spark', o.x - face * 10, h0, { life: 0.3, sc: 1.2, col: spec.style ? '#ff5a5a' : '#7fd4ff' });
+      this.addFx('spark', o.x - face * 10, h0, { life: 0.3, sc: 1.2, col: spec.style && spec.style !== 'ki' ? '#ff5a5a' : '#7fd4ff' });
     }
-    if (a.done.hit && !spec.style) len = Math.max(0, (o.x - x0) * face);
+    if (a.done.hit && (!spec.style || spec.stop)) len = Math.max(0, (o.x - x0) * face);
     a.bolt = { x0, h0, len, face, style: spec.style };
+  }
+  /* كتارا كاتيروكي (خالد السيد): قفزة فوق الخصم ونزلة عليه */
+  runButt(f, o, a, fr, dt) {
+    const spec = a.spec, [up, down] = spec.at;
+    const t = a.t * a.fps;                       // الفريم الحالي بالكسور
+    if (fr < up) return;
+    if (a.x0 == null) {                          // لحظة الإقلاع: يحدد مكان الخصم
+      const d = clamp((o.x - f.x) * a.face, 0, spec.jump);
+      a.x0 = f.x; a.tx = clamp(f.x + a.face * d, C.LEFT, C.RIGHT);
+      this.emit('sfx', { s: 'swing', slot: f.slot });
+    }
+    if (fr < down) {
+      const p = clamp((t - (up - 1)) / (down - up), 0, 1);
+      a.flying = true; f.x = a.x0 + (a.tx - a.x0) * p; a.lift = Math.sin(p * Math.PI) * spec.lift;
+      return;
+    }
+    a.flying = false; a.lift = 0;
+    if (!a.ev.land) {
+      a.ev.land = 1; f.x = a.tx;
+      this.emit('sfx', { s: 'boom_big', slot: f.slot }); this.shake = Math.max(this.shake, 9);
+      this.addFx('ring', f.x, 12, { life: 0.35, sc: 1.4, col: '#ffe27a' });
+      for (let k = 0; k < 14; k++) this.addFx('ember', f.x + (this.rand() - 0.5) * 90, 14, { life: 0.6, vx: (this.rand() - 0.5) * 620, vy: 60 + this.rand() * 240, col: this.rand() < 0.5 ? '#ffd23f' : '#e9ddc4' });
+    }
+    if (!a.done.hit && fr <= down + 1 && this.vulnerable(o) && Math.abs(o.x - f.x) < spec.reach && o.y < 150) {
+      a.done.hit = true;
+      this.strike(f, o, { dmg: spec.dmg, push: 100, stun: 0.5, kd: true, special: true, sfx: 'big', launch: 1.35, shake: 9, hy: o.y + 120 });
+    }
   }
   /* استدعاء: مساعد أحمد الحمادي (المرحوم) وروبوت بابا جابر */
   runSummon(f, o, a, fr, dt) {
@@ -742,7 +770,7 @@ class Match {
     const a = this.f[0], b = this.f[1];
     if (a.state === 'held' || b.state === 'held') return;
     const d = b.x - a.x;
-    if (Math.abs(d) < 56 && a.y < 40 && b.y < 40 && !(a.action && a.action.veh) && !(b.action && b.action.veh)) {
+    if (Math.abs(d) < 56 && a.y < 40 && b.y < 40 && !(a.action && (a.action.veh || a.action.flying)) && !(b.action && (b.action.veh || b.action.flying))) {
       const push = (56 - Math.abs(d)) / 2 * (d >= 0 ? 1 : -1);
       a.x = clamp(a.x - push, C.LEFT, C.RIGHT); b.x = clamp(b.x + push, C.LEFT, C.RIGHT);
     }

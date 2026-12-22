@@ -41,8 +41,9 @@ class Renderer {
         if (f.airAtk) { const b = BB[key] && BB[key].bb[fr - 1], lift = b ? Math.max(0, -b[3]) : 0; key = id + (f.airAtk.kind === 'kick' ? '_kick' : '_punch'); fr = f.airAtk.frame; dy = -lift * S; }
         break;
       case 'land': if (BB[id + '_land']) { key = id + '_land'; fr = 8; } else { key = id + '_jump'; fr = 16; } break;
-      case 'attack': key = a.key; fr = a.frame; break;
-      case 'hit': fr = 2; rot = -0.12 + Math.sin(f.hurtT * 50) * 0.03; dx = -f.face * 8 + Math.sin(f.hurtT * 70) * 4; break;
+      case 'attack': key = a.key; fr = a.frame; if (a.lift) dy = -a.lift; break;
+      case 'hit': if (BB[id + '_hit']) { key = id + '_hit'; fr = clamp(3 + Math.floor(f.t * 18), 3, 8); dx = -f.face * 4 + Math.sin(f.hurtT * 70) * 3; break; }
+        fr = 2; rot = -0.12 + Math.sin(f.hurtT * 50) * 0.03; dx = -f.face * 8 + Math.sin(f.hurtT * 70) * 4; break;
       case 'fall': key = id + '_defeat'; fr = 1 + Math.min(8, Math.floor(f.t / 0.5 * 9)); break;
       case 'down': key = id + '_defeat'; fr = 10; break;
       case 'getup': key = id + '_crouch'; fr = 12 + Math.min(4, Math.floor(f.t / 0.42 * 5)); break;
@@ -330,6 +331,7 @@ class Renderer {
   drawBolt(b, cam) {
     const ctx = this.ctx, X = b.x0 - cam, Y = C.FLOOR - b.h0, f = b.face, len = b.len;
     if (len < 8) return;
+    if (b.style === 'ki') return this.drawKi(b, X, Y);
     if (b.style) return this.drawRay(b, X, Y);
     let s = Math.floor(this.t * 24) * 7919 + 13;
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -354,6 +356,30 @@ class Renderer {
       for (let d = 0; d <= len; d += 8) { const yy = Y + Math.sin(d * 0.085 - this.t * 38) * 5 * thick; d ? ctx.lineTo(X + f * d, yy) : ctx.moveTo(X, yy); }
       ctx.stroke();
     });
+    ctx.restore();
+  }
+
+  /* شعاع الطاقة الأزرق: طبقات بكسل متموجة مع كرة عند الكفين وكرة في الرأس */
+  drawKi(b, X, Y) {
+    const ctx = this.ctx, f = b.face, len = b.len, t = this.t;
+    this.glow(X, Y, 95, '#2f8fff', 0.85); this.glow(X + f * len, Y, 110, '#5ac8ff', 0.95);
+    const P = 6, snap = v => Math.round(v / P) * P;
+    ctx.save();
+    [[30, '#0b3f9e'], [23, '#1479e6'], [16, '#35b4ff'], [10, '#a8ecff'], [4, '#ffffff']].forEach(([h, col], k) => {
+      ctx.fillStyle = col;
+      for (let d = 0; d < len; d += P) {
+        const wave = Math.sin(d * 0.05 - t * 30) * (k < 3 ? 4 : 2), hh = snap(h + Math.sin(d * 0.11 - t * 47 + k) * 3);
+        ctx.fillRect(X + f * d - (f < 0 ? P : 0), snap(Y + wave) - hh, P, hh * 2 || P);
+      }
+    });
+    const ball = (cx, r) => [[1, '#0b3f9e'], [0.82, '#1479e6'], [0.64, '#35b4ff'], [0.46, '#a8ecff'], [0.28, '#ffffff']].forEach(([m, col]) => {
+      ctx.fillStyle = col; const q = r * m;
+      for (let yy = -q; yy < q; yy += P) { const w = snap(Math.sqrt(Math.max(0, q * q - (yy + P / 2) * (yy + P / 2)))); if (w) ctx.fillRect(snap(cx) - w, snap(Y + yy), w * 2, P); }
+    });
+    const pulse = Math.sin(t * 40) * 3;
+    ball(X, 30 + pulse); ball(X + f * len, 44 - pulse);
+    let s = Math.floor(t * 30) * 7919 + 17; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 3 ? '#7fd4ff' : '#ffffff'; ctx.fillRect(snap(X + f * rnd() * (len + 30)), snap(Y + (rnd() < 0.5 ? -1 : 1) * (34 + rnd() * 24)), P * 2, P / 2); }
     ctx.restore();
   }
 
