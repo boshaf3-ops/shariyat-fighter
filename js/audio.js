@@ -49,15 +49,14 @@
     if (!player || !musicName || document.hidden) return;
     const p = player.play(); if (p && p.catch) p.catch(() => {});   // المتصفح يمنعها قبل أول لمسة، وتشتغل معها
   }
-  function music(name) {
-    if (!init()) return;
-    if (!name) { musicName = ''; if (player) player.pause(); return; }
-    if (!player) { player = new Audio(); player.loop = true; player.preload = 'auto'; try { ctx.createMediaElementSource(player).connect(musicGain); } catch (e) {} }
-    if (name !== musicName) { musicName = name; player.src = 'music/' + name + '.m4a'; }
-    startMusic();
+  // الموسيقى تشتغل مباشرة من عنصر الصوت (مو عبر WebAudio): بعض المتصفحات تكتم الموسيقى لو مرّت عبر createMediaElementSource
+  function musicVol() { return muted ? 0 : Math.min(1, vol.master / 10 * vol.music / 10 * 0.9); }
+  function music(name) {      // اللعبة بدون موسيقى: مؤثرات وضربات وأصوات المقاتلين بس. لو في مقطوعة شغّالة توقف.
+    init(); musicName = ''; if (player) { player.pause(); }
   }
   document.addEventListener('visibilitychange', () => { if (!player) return; if (document.hidden) player.pause(); else startMusic(); });
   function levels() {
+    if (player) player.volume = musicVol();
     if (!master) return;
     master.gain.value = muted ? 0 : 0.7 * vol.master / 8;
     musicGain.gain.value = vol.music / 10 * 0.55;   // أهدأ من الضربات والمعلّق

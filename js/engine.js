@@ -579,7 +579,7 @@ class Match {
         if (inp.down) { if (f.state !== 'crouch') { f.animT = 0; } f.state = 'crouch'; f.walkDir = 0; this.applyVx(f, dt, 18); }
         else if (f.state === 'run' && dx === f.face) { if (Math.abs(o.x - f.x) > 100) f.x = clamp(f.x + dx * 560 * dt, C.LEFT, C.RIGHT); else { f.state = 'idle'; f.animT = 0; } }
         else if (dx) {
-          const fwd = dx === f.face, sp = fwd ? 275 : 225;
+          const fwd = dx === f.face, sp = fwd ? 370 : 310;
           const nx = clamp(f.x + dx * sp * dt, C.LEFT, C.RIGHT);
           if (Math.abs(nx - o.x) <= C.MAX_GAP || Math.abs(nx - o.x) < Math.abs(f.x - o.x)) f.x = nx;
           if (f.state !== 'walk' || f.walkDir !== (fwd ? 1 : -1)) f.animT = 0; f.state = 'walk'; f.walkDir = fwd ? 1 : -1;

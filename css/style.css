@@ -9,6 +9,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #0a3a16, #020c05); }
 #app { position: relative; width: 1280px; height: 720px; flex: none; transform-origin: center center; background: #02100a; overflow: hidden; direction: rtl; }
 #cv { position: absolute; inset: 0; width: 1280px; height: 720px; image-rendering: pixelated; }
+#cvTop { position: absolute; inset: 0; width: 1280px; height: 720px; image-rendering: pixelated; pointer-events: none; }
 [hidden] { display: none !important; }
 button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 h2, h3, p { margin: 0; }
@@ -179,6 +180,16 @@ h2, h3, p { margin: 0; }
 #tbtns button.down { background: rgba(255,225,77,.7); color: #1b3d00; }
 
 /* صفحة العنوان بعد المقدمة: خلفية بيضاء بخطوط سوداء وحمراء، فالشعار يحتاج حدود سوداء */
-#s-title.burst #logoBig span { color: #ffd62e; -webkit-text-stroke: 9px #111; paint-order: stroke fill; text-shadow: 0 8px 0 #111, 0 0 0 #111; }
-#s-title.burst #logoBig b { color: #35d85f; -webkit-text-stroke: 11px #111; paint-order: stroke fill; text-shadow: 0 9px 0 #111; }
+#s-title.burst #logoBig { top: 96px; isolation: isolate; }
+#s-title.burst #logoBig span, #s-title.burst #logoBig b { position: relative; color: #111; paint-order: stroke fill; }
+#s-title.burst #logoBig span { -webkit-text-stroke: 10px #111; text-shadow: 0.5px 1px 0 #b36b00, 1.0px 2px 0 #b36b00, 1.5px 3px 0 #b36b00, 2.0px 4px 0 #b36b00, 2.5px 5px 0 #b36b00, 3.0px 6px 0 #7a4400, 3.5px 7px 0 #7a4400, 4.0px 8px 0 #7a4400, 4.5px 9px 0 #3d2200, 5.0px 10px 0 #3d2200, 5.5px 11px 0 #3d2200, 6.0px 12px 0 #3d2200, 8px 20px 0 #111, 0 26px 30px rgba(0,0,0,.55); }
+#s-title.burst #logoBig b { font-size: 172px; -webkit-text-stroke: 13px #111; margin-top: -2px; transform: perspective(700px) rotateX(14deg); transform-origin: 50% 100%;
+  text-shadow: 0.6px 1px 0 #a30d14, 1.2px 2px 0 #a30d14, 1.8px 3px 0 #a30d14, 2.4px 4px 0 #a30d14, 3.0px 5px 0 #a30d14, 3.6px 6px 0 #a30d14, 4.2px 7px 0 #a30d14, 4.8px 8px 0 #a30d14, 5.4px 9px 0 #6b070c, 6.0px 10px 0 #6b070c, 6.6px 11px 0 #6b070c, 7.2px 12px 0 #6b070c, 7.8px 13px 0 #6b070c, 8.4px 14px 0 #2e0306, 9.0px 15px 0 #2e0306, 9.6px 16px 0 #2e0306, 10.2px 17px 0 #2e0306, 10.8px 18px 0 #2e0306, 12px 26px 0 #111, 0 34px 40px rgba(0,0,0,.65), 0 0 70px rgba(255,90,30,.5); }
+/* طبقة التعبئة: تدرّج لوني + لمعة تمر على الحروف */
+#s-title.burst #logoBig span::after, #s-title.burst #logoBig b::after { content: attr(data-t); position: absolute; inset: 0; -webkit-text-stroke: 0; text-shadow: none; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-repeat: no-repeat; background-size: 260% 100%, 100% 100%; background-position: 160% 0, 0 0; animation: shine 3.2s ease-in-out 1s infinite; }
+#s-title.burst #logoBig span::after { background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), linear-gradient(180deg, #fff7b8 0%, #ffe14d 38%, #ffb400 70%, #d98200 100%); }
+#s-title.burst #logoBig b::after { background-image: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 50%, transparent 62%), linear-gradient(180deg, #fff1a0 0%, #ff9a2e 28%, #f0261f 62%, #b50d17 100%); animation-delay: 1.35s; }
+@keyframes shine { 0% { background-position: 160% 0, 0 0; } 55%, 100% { background-position: -60% 0, 0 0; } }
+#s-title.burst #logoBig small { margin-top: 92px; }
 #s-title.burst #logoBig small { color: #fff; background: #d8141b; padding: 2px 22px; border: 3px solid #111; opacity: 1; letter-spacing: 10px; transform: skewX(-8deg); }

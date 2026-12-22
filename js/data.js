@@ -16,22 +16,22 @@ window.SH = window.SH || {};
   /* الشخصيات (الترتيب = ترتيب الملف) */
   const mk = (id, ar, en, acc, voice, pitch) => ({ id, ar, en, acc, voice, pitch });
   SH.CHARS = [
-    mk('01', 'مشعل', 'Mishaal', '#46c8ff', 'flash', 0.72),
-    mk('02', 'دكتور عامر', 'Dr. Amer', '#9be15d', 'solar', 0.64),
-    mk('03', 'خالد الحامر', 'Khalid Al-Hamer', '#ff6b6b', 'gamer', 0.72),
-    mk('04', 'شيخ سرور', 'Sheikh Sorour', '#e9a23b', 'ember', 0.72),
-    mk('05', 'البردولي', 'Al-Bardouli', '#ff8a3d', 'boku', 0.62),
-    mk('06', 'أحمد إبليس', 'Ahmed Iblis', '#d94a4a', 'pixl', 0.66),
-    mk('07', 'الشيخ عبدالله الحسيني', 'Sh. Abdullah Al-Husseini', '#b57bff', 'osama', 0.7),
-    mk('08', 'هاني هنو', 'Hani Hanu', '#4fc3f7', 'ammar', 0.6),
-    mk('09', 'قدرت', 'Qudrat', '#4f8fff', 'alba', 0.68),
-    mk('10', 'عبدالله عدنان', 'Abdullah Adnan', '#d9b36b', 'gale', 0.66),
-    mk('11', 'رشيد', 'Rasheed', '#c9c9c9', 'ai', 0.72),
-    mk('12', 'جدي', 'Jadi', '#ffd23f', 'feast', 0.8),
-    mk('13', 'إبراهيم طارق', 'Ibrahim Tariq', '#58d1ff', 'flash', 0.72),
+    mk('01', 'مشعل', 'Mishaal', '#46c8ff', 'flash', 1.11),
+    mk('02', 'دكتور عامر', 'Dr. Amer', '#9be15d', 'flash', 0.83),
+    mk('03', 'خالد الحامر', 'Khalid Al-Hamer', '#ff6b6b', 'pixl', 1.09),
+    mk('04', 'شيخ سرور', 'Sheikh Sorour', '#e9a23b', 'gale', 0.72),
+    mk('05', 'البردولي', 'Al-Bardouli', '#ff8a3d', 'boku', 1),
+    mk('06', 'أحمد إبليس', 'Ahmed Iblis', '#d94a4a', 'pixl', 1.17),
+    mk('07', 'الشيخ عبدالله الحسيني', 'Sh. Abdullah Al-Husseini', '#b57bff', 'osama', 1),
+    mk('08', 'هاني هنو', 'Hani Hanu', '#4fc3f7', 'ammar', 0.88),
+    mk('09', 'قدرت', 'Qudrat', '#4f8fff', 'alba', 1.15),
+    mk('10', 'عبدالله عدنان', 'Abdullah Adnan', '#d9b36b', 'gale', 0.89),
+    mk('11', 'رشيد', 'Rasheed', '#c9c9c9', 'ai', 0.98),
+    mk('12', 'جدي', 'Jadi', '#ffd23f', 'flash', 1.04),
+    mk('13', 'إبراهيم طارق', 'Ibrahim Tariq', '#58d1ff', 'flash', 1.02),
     mk('14', 'شيخ صالح نور', 'Sh. Saleh Noor', '#fff3a6', 'solar', 0.64),
-    mk('15', 'محمد بوجيري', 'Mohammed Bujairi', '#ff4d4d', 'ammar', 0.6),
-    mk('16', 'أحمد موسى', 'Ahmed Musa', '#f5f5f5', 'osama', 0.7),
+    mk('15', 'محمد بوجيري', 'Mohammed Bujairi', '#ff4d4d', 'ammar', 0.88),
+    mk('16', 'أحمد موسى', 'Ahmed Musa', '#f5f5f5', 'osama', 1.1),
     mk('17', 'ناصر الحمادي', 'Nasser Al-Hammadi', '#b07a4a', 'gamer', 0.72)
   ];
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
@@ -134,6 +134,6 @@ window.SH = window.SH || {};
     super: { name: 'الموتورسيكل', special: 'vehicle', sheet: '17_super_fx', hide: [4, 14], run: [6, 12], dmg: 35, speed: 1700, bike: 1 }
   };
   /* كومبو رشيد الإضافي: ✕ ثم □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه */
-  SP['11'].combo2 = { name: 'فزعنا النائم', sheet: 'hug', special: 'hug', shout: 'فزعنا النائم', bites: [6, 7, 8], biteDmg: 4, dmg: 14, slow: { 5: 1.5, 6: 2, 7: 2, 8: 2, 9: 1.3, 12: 1.4 } };
+  SP['11'].combo2 = { name: 'فزعنا النائم', sheet: 'hug', special: 'hug', bites: [6, 7, 8], biteDmg: 4, dmg: 14, slow: { 5: 1.5, 6: 2, 7: 2, 8: 2, 9: 1.3, 12: 1.4 } };
   SH.SPEC = SP;
 })(window.SH);

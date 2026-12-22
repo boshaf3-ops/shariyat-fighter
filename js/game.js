@@ -4,7 +4,7 @@
 const C = SH.C, $ = id => document.getElementById(id), A = window.SHAudio;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحامر', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'قدرت', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي' };
-const cv = $('cv'), R = new SH.Renderer(cv);
+const cv = $('cv'), R = new SH.Renderer(cv), cvTop = $('cvTop'), R2 = new SH.Renderer(cvTop);
 const G = SH.game = { screen: 'title', mode: 'single', picks: [null, null], stage: null, match: null, playing: false, paused: false, intro: null, trainStage: 'primary_religious_institute', diff: localStorage.getItem('shariyat.diff') || 'normal' };
 
 /* ---------- حجم الشاشة ---------- */
@@ -34,7 +34,7 @@ function titleMenu(id) { ['tMenu', 'tMode'].forEach(n => $(n).hidden = n !== id)
 /* ---------- التحميل ---------- */
 function loadProg(done, total) { $('loadFill').style.width = (done / total * 100) + '%'; $('loadTxt').textContent = 'جاري التحميل… ' + Math.round(done / total * 100) + '%'; }
 const idle = id => [SH.sheetPath(id + '_idle')];
-const INTRO_IDS = ['03', '02', '06', '10'], INTRO_SHEETS = ['idle', 'punch', 'kick', 'low_punch', 'walk_forward', 'walk_backward', 'defeat', 'victory', 'jump', 'crouch', 'combo', 'combo_fx', 'super', 'super_fx'];
+const INTRO_IDS = ['03', '06'], INTRO_SHEETS = ['idle', 'punch', 'kick', 'low_punch', 'walk_forward', 'walk_backward', 'defeat', 'victory', 'jump', 'crouch', 'combo', 'combo_fx', 'super', 'super_fx'];
 async function boot() {
   // المقدمة تحتاج بس الأربع شخصيات وبعض صحائفهم؛ الباقي يتحمل بالخلفية عشان يبدأ الضغط فوراً
   const introAssets = [].concat(...INTRO_IDS.map(id => INTRO_SHEETS.map(n => id + '_' + n).filter(k => window.SH_BB[k]).map(SH.sheetPath)), SH.COMMON, [SH.stageImg('primary_religious_institute').src]);
@@ -357,28 +357,27 @@ function mkPair(a, b, xa, xb, hpB) {
   m.stage = 'primary_religious_institute'; m.ev.length = 0; m.f[0].energy = 100; m.f[1].hp = hpB; m.cam = 192;
   m.f[0].x = xa; m.f[1].x = xb; return m;
 }
-const mkAttract = () => mkPair('03', '02', 400, 660, 26);          // الحامر ضد عامر
-const mkAttract2 = () => mkPair('06', '10', 960, 1220, 20);        // إبليس ضد عدنان
-/* مقدمة: أربع مقاتلين يتضاربون فوراً (مبارزتين جنب بعض) ثم الشعار */
+const mkAttract = () => { const m = mkPair('03', '06', 440, 1264, 100); m.f[1].hp = 100; m.f[0].face = 1; m.f[1].face = -1; return m; };   // الحامر ضد إبليس
+const TITLE_X = [528, 1136];       // مكان المقاتلين في صفحة العنوان
+const BACK_T = 5.0, BOOM_T = 5.42;  // لحظة القفز للخلف، ولحظة الانفجار (والمقاتلان في الهواء)
+/* مقدمة: مقاتلان يهجمان على بعض ويتضاربون بضربات كثيرة، ثم يقفزان للخلف وينفجر المشهد من النص ويطلع الشعار */
 const SCRIPT = [
-  { t: 0.0, p: 0, hold: 'right', d: 0.35 }, { t: 0.0, p: 1, hold: 'left', d: 0.3 },
-  { t: 0.5, p: 0, press: 'pl' }, { t: 0.8, p: 1, press: 'pk' }, { t: 1.1, p: 0, press: 'pk' }, { t: 1.45, p: 1, press: 'pl' },
-  { t: 1.8, p: 0, press: 'pl' }, { t: 2.0, p: 0, press: 'pk' }, { t: 2.3, p: 0, press: 'pk' }
+  { t: 0.0, p: 0, hold: ['up', 'right'], d: 0.1 }, { t: 0.0, p: 1, hold: ['up', 'left'], d: 0.1 },
+  { t: 1.0, p: 0, hold: ['right'], d: 0.30 }, { t: 1.0, p: 1, hold: ['left'], d: 0.30 },
+  { t: 1.35, p: 0, press: 'pl' },                                                                   // ضربة
+  { t: 2.0, p: 1, press: 'pl' }, { t: 2.5, p: 1, press: 'pl' },                                      // ضربتين
+  { t: 3.1, p: 0, hold: ['right'], d: 0.16 }, { t: 3.3, p: 0, press: 'pl' }, { t: 3.65, p: 0, hold: ['right'], d: 0.1 },
+  { t: 3.8, p: 0, press: 'pl' }, { t: 4.15, p: 0, hold: ['right'], d: 0.1 }, { t: 4.3, p: 0, press: 'pl' },   // ثلاث ضربات
+  { t: BACK_T, p: 0, hold: ['up', 'left'], d: 0.1 }, { t: BACK_T, p: 1, hold: ['up', 'right'], d: 0.1 }   // يقفزان للخلف
 ];
-const SCRIPT2 = [
-  { t: 0.0, p: 0, hold: 'right', d: 0.35 }, { t: 0.0, p: 1, hold: 'left', d: 0.3 },
-  { t: 0.4, p: 0, press: 'pl' }, { t: 0.65, p: 1, press: 'pk' }, { t: 0.95, p: 0, press: 'pk' }, { t: 1.25, p: 1, press: 'pl' },
-  { t: 1.6, p: 0, press: 'pl' }, { t: 1.78, p: 0, press: 'pk' }
-];
-function startAttract() { G.attract = mkAttract(); G.attract2 = mkAttract2(); G.attract.endShown = false; }
+function startAttract() { G.attract = mkAttract(); G.attract2 = null; G.attract.endShown = false; }
 /* صفحة العنوان: المقاتلان متقابلان على خلفية بيضاء بخطوط سوداء وحمراء */
-function mkBurst() { const m = mkPair('03', '06', 528, 1136, 100); m.f[1].hp = 100; m.f[0].face = 1; m.f[1].face = -1; return m; }
+function mkBurst() { const m = mkPair('03', '06', TITLE_X[0], TITLE_X[1], 100); m.f[1].hp = 100; m.f[0].face = 1; m.f[1].face = -1; return m; }
 function enterTitlePage() { G.burst = mkBurst(); $('s-title').classList.add('burst'); showLogo(); titleMenu('tMenu'); }
 function startIntro() {
   A.unlock(); A.music('title'); $('pressAny').hidden = true;
-  G.attract = mkAttract(); G.attract2 = mkAttract2(); G.burst = null; $('s-title').classList.remove('burst');
-  G.intro = { t: 0, phase: 'brawl', fired: new Set(), fired2: new Set(), flash: 1, lines: 1, klines: 0, ring: 0, koT: null, wipe: null, slow: 0, zoom: 1.28, koB: false, koA: false, swapped: false };
-  [G.attract, G.attract2].forEach(m => m.shake = 18);
+  G.attract = mkAttract(); G.attract2 = null; G.burst = null; $('s-title').classList.add('burst');
+  G.intro = { t: 0, phase: 'fight', fired: new Set(), flash: 0.8, lines: 0, klines: 0, ring: null, slow: 0, zoom: 1.4, hp: [100, 100], bt: 0 };
   A.play('super');
   $('logoBig').hidden = true; $('tMenu').hidden = true;
 }
@@ -391,31 +390,31 @@ function showLogo() { const l = $('logoBig'); l.hidden = false; l.style.animatio
 function scriptInput(script, I, fired) {
   const inp = [Object.assign({}, SH.IN0), Object.assign({}, SH.IN0)];
   script.forEach((s, i) => {
-    if (s.hold && I.t >= s.t && I.t < s.t + s.d) inp[s.p][s.hold] = 1;
+    if (s.hold && I.t >= s.t && I.t < s.t + s.d) [].concat(s.hold).forEach(k => inp[s.p][k] = 1);
     if (s.press && I.t >= s.t && !fired.has(i)) { fired.add(i); inp[s.p][s.press] = 1; }
   });
   return inp;
 }
 function stepIntro(rdt) {
-  const I = G.intro, m = G.attract, m2 = G.attract2; if (!I) return;
-  I.flash = Math.max(0, I.flash - rdt * 2.4); I.lines = Math.max(0, I.lines - rdt * 1.5); I.klines = Math.max(0, I.klines - rdt * 1.8);
-  if (I.ring != null && I.ring < 1) I.ring += rdt * 1.3;
-  I.zoom += (1 - I.zoom) * Math.min(1, rdt * 5);
-  if (I.phase === 'brawl') {
-    const dt = I.slow > 0 ? rdt * 0.3 : rdt; I.slow = Math.max(0, I.slow - rdt); I.t += dt;
-    m.step(dt, scriptInput(SCRIPT, I, I.fired)); handleEvents(m, true);
-    m2.step(dt, scriptInput(SCRIPT2, I, I.fired2)); handleEvents(m2, true);
-    m.cam = m2.cam = 192;
-    if (!I.koB && m2.f[1].hp <= 0) { I.koB = true; I.flash = 0.7; I.klines = 0.8; m2.shake = 16; m2.hitstop = 0.1; A.play('thud'); }
-    if (!I.koA && m.f[1].hp <= 0) {          // الضربة القاضية الكبيرة
-      I.koA = true; I.flash = 1; I.klines = 1; I.koT = 0; I.slow = 0.9; I.zoom = 1.18; m.shake = 26; m.hitstop = 0.12; A.play('ko');
+  const I = G.intro, m = G.attract; if (!I) return;
+  I.flash = Math.max(0, I.flash - rdt * 2.4); I.lines = Math.max(0, I.lines - rdt * 1.5); I.klines = Math.max(0, I.klines - rdt * 1.6);
+  if (I.ring != null && I.ring < 1) I.ring += rdt * 1.2;
+  I.zoom += (1.25 - I.zoom) * Math.min(1, rdt * 5);
+  if (I.phase === 'fight') {
+    const dt = I.slow > 0 ? rdt * 0.35 : rdt; I.slow = Math.max(0, I.slow - rdt); I.t += dt;
+    m.step(dt, scriptInput(SCRIPT, I, I.fired)); handleEvents(m, true); m.cam = 192;
+    // كل ضربة تنزل: وميض وخطوط سرعة واهتزاز (انفجارات صغيرة)
+    m.f.forEach((f, i) => { if (f.hp < I.hp[i]) { I.hp[i] = f.hp; I.flash = Math.max(I.flash, 0.28); I.lines = Math.max(I.lines, 0.55); m.shake = Math.max(m.shake, 13); m.addFx('flash', f.x, 170, { life: 0.35 }); } });
+    if (I.t >= BOOM_T) {                                                                   // الانفجار من النص والمقاتلان في الهواء
+      I.phase = 'blast'; I.bt = 0; I.flash = 1; I.klines = 1.2; I.ring = 0; I.zoom = 1.42; I.slow = 0.45;
+      G.burst = m; m.shake = 36; m.hitstop = 0.09; A.play('ko'); A.play('boom_big'); showLogo();
+      m.addFx('flash', (m.f[0].x + m.f[1].x) / 2, 200, { life: 0.7 });
     }
-    if (I.koT != null) { I.koT += rdt; if (I.koT > 1.9) { I.phase = 'wipe'; I.wipe = 0.001; A.play('whiff'); } }
-    if (I.t > 7.5 && I.phase === 'brawl') { I.phase = 'wipe'; I.wipe = 0.001; }
-  } else if (I.phase === 'wipe') {
-    I.wipe += rdt / 0.55;
-    if (I.wipe >= 1 && !I.swapped) { I.swapped = true; enterTitlePage(); A.play('select'); I.flash = 0.5; }
-    if (I.wipe >= 2) G.intro = null;
+  } else if (I.phase === 'blast') {
+    const dt = I.slow > 0 ? rdt * 0.35 : rdt; I.slow = Math.max(0, I.slow - rdt); I.bt += dt;
+    G.burst.step(dt, []); G.burst.cam = 192;
+    if (I.bt > 0.8) G.burst.f.forEach((f, i) => { if (!f.air) f.x += (TITLE_X[i] - f.x) * 0.25; });     // يستقرون على مكانهم بنعومة
+    if (I.bt > 1.25) { G.burst.f.forEach((f, i) => { f.x = TITLE_X[i]; f.vx = 0; }); G.intro = null; titleMenu('tMenu'); A.play('select'); }
   }
 }
 
@@ -450,7 +449,7 @@ function buildMoves() {
 function buildSettings() {
   const mute = $('muteBtn'), upd = () => { mute.textContent = A.muted ? 'مطفي 🔇' : 'شغّال 🔊'; };
   upd(); mute.onclick = () => { A.setMuted(!A.muted); upd(); };
-  [['volMaster', 'master'], ['volMusic', 'music'], ['volHits', 'hits'], ['volUi', 'ui']].forEach(([id, k]) => { const el = $(id); el.value = A.volume(k); el.oninput = () => A.setVolume(k, +el.value); });
+  [['volMaster', 'master'], ['volHits', 'hits'], ['volUi', 'ui']].forEach(([id, k]) => { const el = $(id); el.value = A.volume(k); el.oninput = () => A.setVolume(k, +el.value); });
   const d = $('diffBtn'), names = { easy: 'سهل', normal: 'عادي', hard: 'صعب' };
   const ud = () => { d.textContent = names[G.diff]; }; ud();
   d.onclick = () => { G.diff = G.diff === 'easy' ? 'normal' : G.diff === 'normal' ? 'hard' : 'easy'; localStorage.setItem('shariyat.diff', G.diff); ud(); };
@@ -476,6 +475,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
   pollPads();
+  if (G.topDirty && !(G.attract && (G.screen === 'title' || G.intro) && !G.playing)) { R2.ctx.clearRect(0, 0, C.W, C.H); G.topDirty = false; }
   if (G.playing && !G.paused && G.match) {
     acc += dt; const m = G.match; let n = 0;
     while (acc >= 1 / 60 && n < 5) {
@@ -487,22 +487,20 @@ function frame(now) {
     updateHud(m); R.draw(m);
   } else if (G.playing && G.paused && G.match) { R.draw(G.match); }
   else if (G.attract && (G.screen === 'title' || G.intro)) {
-    const m = G.attract, m2 = G.attract2, I = G.intro; acc += dt; let n = 0;
-    const burst = G.burst && (!I || I.swapped);
+    const m = G.attract, I = G.intro; acc += dt; let n = 0;
     while (acc >= 1 / 60 && n < 5) { acc -= 1 / 60; n++;
-      if (G.intro) stepIntro(1 / 60);
-      if (burst || (G.burst && !G.intro)) G.burst.step(1 / 60, []);
-      else if (!I) { m.step(1 / 60, []); handleEvents(m, true); if (m2) { m2.step(1 / 60, []); m2.cam = m.cam = 192; } } }
+      if (I) stepIntro(1 / 60);
+      else if (G.burst) { G.burst.step(1 / 60, []); G.burst.cam = 192; }
+      else { m.step(1 / 60, []); handleEvents(m, true); m.cam = 192; } }
     if (n === 5) acc = 0;
-    const cx2 = R.ctx;
-    if (burst) {
-      R.t += 0; R.drawBurst(R.t);
-      cx2.save(); cx2.translate(C.W / 2, C.FLOOR); cx2.scale(1.25, 1.25); cx2.translate(-C.W / 2, -C.FLOOR); G.burst.cam = 192; R.draw(G.burst, { noBg: true }); cx2.restore();
-    } else {
-      const z = I ? I.zoom : 1; cx2.save(); if (z !== 1) { cx2.translate(C.W / 2, C.FLOOR - 80); cx2.scale(z, z); cx2.translate(-C.W / 2, -(C.FLOOR - 80)); }
-      R.draw(m); if (m2) R.draw(m2, { noBg: true }); cx2.restore();
-    }
-    if (G.intro) R.drawIntroFx(G.intro);
+    const I2 = G.intro, fm = G.burst || m, z = I2 ? I2.zoom : 1.25, W = C.W, H = C.H, cx2 = R.ctx, cx3 = R2.ctx;
+    const zoomed = (c, fn) => { c.save(); c.translate(W / 2, C.FLOOR); c.scale(z, z); c.translate(-W / 2, -C.FLOOR); fn(); c.restore(); };
+    // الطبقة السفلى: الخلفية (+ شظايا الخلفية القديمة وقت الانفجار)، ثم الشعار (عنصر HTML)، ثم المقاتلون في طبقة فوقه
+    if (G.burst && (!I2 || (I2.phase === 'blast' && I2.bt > 0.1))) { R.drawBurst(R.t); R.t += 1 / 60; }
+    else zoomed(cx2, () => R.draw(m, { bgOnly: true }));
+    cx3.clearRect(0, 0, W, H); G.topDirty = true;
+    zoomed(cx3, () => R2.draw(fm, { noBg: true }));
+    if (I2) R2.drawIntroFx(I2);
   } else if (G.screen === 'select') {
     cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
     ['L', 'R'].forEach(s => { const c = $(s === 'L' ? 'prevL' : 'prevR').querySelector('canvas'); if (pv[s].id) drawPreview(c, pv[s].id, T, s === 'L' ? 1 : -1); else c.getContext('2d').clearRect(0, 0, c.width, c.height); });

@@ -31,7 +31,7 @@ class Renderer {
     const a = f.action;
     switch (f.state) {
       case 'idle': fr = Math.floor(f.animT * 12) % 16 + 1; break;
-      case 'walk': key = id + (f.walkDir < 0 ? '_walk_backward' : '_walk_forward'); fr = Math.floor(f.animT * 15) % 16 + 1; break;
+      case 'walk': key = id + (f.walkDir < 0 ? '_walk_backward' : '_walk_forward'); fr = Math.floor(f.animT * 20) % 16 + 1; break;
       case 'run': key = id + '_run_forward'; fr = Math.floor(f.animT * 24) % 16 + 1; break;
       case 'backdash': key = id + '_backdash_hop'; fr = clamp(Math.floor(f.t / 0.52 * 16) + 1, 1, 16); break;
       case 'crouch': key = id + '_crouch'; fr = Math.min(9, Math.floor(f.animT * 16) + 1); break;
@@ -146,6 +146,7 @@ class Renderer {
     // الخلفية
     const bg = SH.stageImg(m.stage);
     if (o.noBg) { } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, -cam, 0, C.WORLD, H); else { ctx.fillStyle = '#0b3d1e'; ctx.fillRect(0, 0, W, H); }
+    if (o.bgOnly) { ctx.restore(); return; }
     // إنزال المقاتلين على أرضية بعض الساحات (الأرضية في الصورة أوطأ من خط 620)
     const fdy = (SH.STAGE_DY && SH.STAGE_DY[m.stage]) || 0; ctx.save(); if (fdy) ctx.translate(0, fdy);
     // ظلال
@@ -203,6 +204,22 @@ class Renderer {
     if (I.klines > 0) lines(I.klines, 50, 180);
     // موجة صدمة بداية
     if (I.ring != null && I.ring < 1) { ctx.save(); ctx.globalAlpha = 1 - I.ring; ctx.lineWidth = 26 * (1 - I.ring) + 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy + 60, 40 + I.ring * 760, 0, 6.2832); ctx.stroke(); ctx.lineWidth = 10 * (1 - I.ring) + 1; ctx.strokeStyle = '#e0161d'; ctx.beginPath(); ctx.arc(cx, cy + 60, 30 + I.ring * 700, 0, 6.2832); ctx.stroke(); ctx.restore(); }
+    // انفجار قوي من النص: نواة ضوء بيضاء تتمدد، وأشعة ضوء بنفس خطوط الخلفية، وحلقات صدمة
+    if (I.phase === 'blast' && I.bt < 1.4) {
+      const t = I.bt, e = 1 - Math.pow(1 - Math.min(1, t / 0.5), 3), fade = Math.max(0, 1 - t / 1.1), bx = cx, by = H * 0.52;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const rad = 90 + 1700 * e, g = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
+      g.addColorStop(0, 'rgba(255,255,255,' + Math.min(1, 1.2 * fade + 0.1) + ')'); g.addColorStop(0.28, 'rgba(255,244,170,' + 0.95 * fade + ')'); g.addColorStop(0.6, 'rgba(255,140,40,' + 0.55 * fade + ')'); g.addColorStop(1, 'rgba(255,40,20,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 36; i++) {
+        const r1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, an = i / 36 * 6.2832 + r1 * 0.12 + t * 0.15, w = 0.01 + r1 * 0.035, len = R * (0.35 + e * 0.9);
+        const lg = ctx.createLinearGradient(bx, by, bx + Math.cos(an) * len, by + Math.sin(an) * len);
+        lg.addColorStop(0, 'rgba(255,255,255,' + 0.95 * fade + ')'); lg.addColorStop(0.5, (i % 3 === 0 ? 'rgba(255,70,50,' : 'rgba(255,235,150,') + 0.6 * fade + ')'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(an - w) * len, by + Math.sin(an - w) * len); ctx.lineTo(bx + Math.cos(an + w) * len, by + Math.sin(an + w) * len); ctx.closePath(); ctx.fill();
+      }
+      for (let k = 0; k < 2; k++) { const rr = (t * (1500 - k * 450)) % 1900; ctx.globalAlpha = Math.max(0, 1 - rr / 1700) * fade; ctx.lineWidth = 34 - k * 14; ctx.strokeStyle = k ? '#ff5a3c' : '#fff6c0'; ctx.beginPath(); ctx.arc(bx, by, rr, 0, 6.2832); ctx.stroke(); }
+      ctx.restore();
+    }
     if (I.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, I.flash) + ')'; ctx.fillRect(0, 0, W, H); }
     // نص ضربة قاضية
     if (I.koT != null && I.koT < 1.9) {

@@ -40,7 +40,7 @@
   <section class="screen" id="s-title">
     <div id="loadBox"><div class="logo"><span>الشرعيات</span><b>فايتر</b><small>SHARIYAT FIGHTER</small></div><div class="lbar"><i id="loadFill"></i></div><p id="loadTxt">جاري التحميل…</p></div>
     <div id="pressAny" hidden>اضغط أي زر للبدء</div>
-    <div id="logoBig" hidden><span>الشرعيات</span><b>فايتر</b><small>SHARIYAT FIGHTER</small></div>
+    <div id="logoBig" hidden><span data-t="الشرعيات">الشرعيات</span><b data-t="فايتر">فايتر</b><small>SHARIYAT FIGHTER</small></div>
     <div class="tpanel" id="tMenu" hidden>
       <button class="big" data-act="new">لعبة جديدة</button>
       <div class="row">
@@ -56,6 +56,7 @@
       <div class="row"><button class="sm" data-act="tback">↩ رجوع</button></div>
     </div>
   </section>
+  <canvas id="cvTop" width="1280" height="720"></canvas>
 
   <!-- ===== اختيار المقاتل ===== -->
   <section class="screen" id="s-select" hidden>
@@ -109,7 +110,6 @@
         <h3>الصوت</h3>
         <div class="setrow"><span>الصوت</span><button class="sm" id="muteBtn"></button></div>
         <div class="setrow"><span>الصوت العام</span><input type="range" min="0" max="10" id="volMaster"></div>
-        <div class="setrow"><span>الموسيقى</span><input type="range" min="0" max="10" id="volMusic"></div>
         <div class="setrow"><span>صوت الضربات</span><input type="range" min="0" max="10" id="volHits"></div>
         <div class="setrow"><span>صوت القوائم والمعلّق</span><input type="range" min="0" max="10" id="volUi"></div>
       </section>
