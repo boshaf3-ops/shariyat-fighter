@@ -35,6 +35,7 @@ window.SH = window.SH || {};
     mk('17', 'ناصر الحمادي', 'Nasser Al-Hammadi', '#b07a4a', 'gamer', 0.72)
   ];
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
+  SH.STAGE_DY = { pillar_hall: 26 };     // نزول المقاتلين (بكسل) على أرضية الساحة
 
   /* الساحات (1664×720، الأرض عند 620) */
   SH.STAGES = [

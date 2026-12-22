@@ -6,7 +6,7 @@
 const SH = root.SH, C = SH.C, S = C.S, BB = root.SH_BB || {};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HALF = 38, H_STAND = 285, H_CROUCH = 175;
-const GRAV = 4100, JUMP_VY = 1290, JUMP_RATE = 1.05, JUMP_H = 300;     // قفزة: تدوم 0.83 ثانية وأعلى نقطة ~200
+const GRAV = 4100, JUMP_VY = 1290, JUMP_RATE = 1.05, JUMP_H = 340;     // قفزة: تدوم 0.83 ثانية وأعلى نقطة ~200
 const NOSE_LEN = [0, 0, 0, 0.04, 0.12, 0.28, 0.48, 0.72, 0.9, 1, 1, 0.75, 0.45, 0.16, 0, 0];
 const IN0 = { left: 0, right: 0, up: 0, down: 0, pup: 0, pl: 0, pk: 0, ps: 0, pleft: 0, pright: 0, run: 0, analog: 0, lean: 0 };
 const bbAt = (key, frame) => { const b = BB[key]; return b && b.bb[clamp(frame, 1, 16) - 1]; };
@@ -86,7 +86,7 @@ class Match {
   }
   jump(f, dir) {
     if (this.busy(f) || f.air) return false;
-    f.state = 'jump'; f.t = 0; f.jumpT = 0; f.y = 0; f.airAtk = null; f.airUsed = false; f.jumpVx = dir * (f.runJump ? 450 : 330); f.runJump = false; f.guard = false; f.buffer = null;
+    f.upLock = true; f.state = 'jump'; f.t = 0; f.jumpT = 0; f.y = 0; f.airAtk = null; f.airUsed = false; f.jumpVx = dir * (f.runJump ? 450 : 330); f.runJump = false; f.guard = false; f.buffer = null;
     this.emit('jump', { slot: f.slot });
     return true;
   }
@@ -518,6 +518,7 @@ class Match {
 
   /* ---------- كل مقاتل كل خطوة ---------- */
   updateFighter(f, o, inp, dt) {
+    if (!inp.up) f.upLock = false;     // لازم تفلت زر القفز وتضغطه من جديد: الإمساك ما يكرر القفز
     f.flash = Math.max(0, f.flash - dt); f.invuln = Math.max(0, f.invuln - dt);
     f.animT += dt; f.t += dt; f.hurtT += dt;
     if (f.hot > 0) f.hot -= dt; if (f.burn > 0) f.burn -= dt;
@@ -554,7 +555,7 @@ class Match {
           } else { f.tapDir = d; f.tapT = this.now; }
         }
         if (this.freeze <= 0) this.handlePress(f, inp);
-        if (this.freeze <= 0 && inp.up && !inp.down && f.state !== 'attack' && f.state !== 'jump') { f.runJump = f.state === 'run'; this.jump(f, jumpDir(inp)); }
+        if (this.freeze <= 0 && inp.up && !f.upLock && !inp.down && f.state !== 'attack' && f.state !== 'jump') { f.runJump = f.state === 'run'; this.jump(f, jumpDir(inp)); }
         if (f.state === 'attack' || f.state === 'jump') break;
         const dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
         if (inp.run && f.state !== 'run' && dx === f.face) { f.state = 'run'; f.animT = 0; }

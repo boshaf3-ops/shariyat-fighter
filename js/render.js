@@ -146,6 +146,8 @@ class Renderer {
     // الخلفية
     const bg = SH.stageImg(m.stage);
     if (o.noBg) { } else if (bg.complete && bg.naturalWidth) ctx.drawImage(bg, -cam, 0, C.WORLD, H); else { ctx.fillStyle = '#0b3d1e'; ctx.fillRect(0, 0, W, H); }
+    // إنزال المقاتلين على أرضية بعض الساحات (الأرضية في الصورة أوطأ من خط 620)
+    const fdy = (SH.STAGE_DY && SH.STAGE_DY[m.stage]) || 0; ctx.save(); if (fdy) ctx.translate(0, fdy);
     // ظلال
     m.f.forEach(f => { if (f.state === 'held') return; const X = f.x - cam, k = 1 - Math.min(1, f.y / 300) * 0.6; ctx.fillStyle = 'rgba(0,0,0,' + 0.32 * k + ')'; ctx.beginPath(); ctx.ellipse(X, C.FLOOR + 4, 70 * k, 14 * k, 0, 0, 6.3); ctx.fill(); });
     // الهياكل والذئاب
@@ -166,6 +168,7 @@ class Renderer {
     // ضربات الأنف
     m.f.forEach(f => { const a = f.action; if (a && a.nose && f.state === 'attack') this.drawNose(f, a, cam); });
     if (this.debug) this.drawDebug(m, cam);
+    ctx.restore();
     ctx.restore();
   }
 
@@ -298,5 +301,6 @@ class Renderer {
 SH.Renderer = Renderer;
 
 /* وجه الشخصية (بورتريه) */
-SH.face = id => 'img/face/' + id + '.png';
+SH.face = id => 'img/face/' + id + '.png?v=2';
+SH.portrait = id => 'img/portrait/' + id + '.webp';
 })(window.SH);

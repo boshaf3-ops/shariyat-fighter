@@ -55,12 +55,14 @@ h2, h3, p { margin: 0; }
 /* ---------- اختيار المقاتل ---------- */
 #s-select .prev { position: absolute; top: 96px; width: 320px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 #s-select .prev.left { left: 36px; } #s-select .prev.right { right: 36px; }
-.bust { position: relative; width: 320px; height: 290px; border-radius: 18px; overflow: hidden; background: radial-gradient(circle at 50% 70%, rgba(31,176,67,.45), rgba(2,16,8,.2) 70%); border: 3px solid var(--y2); box-shadow: inset 0 0 40px rgba(0,0,0,.6), 0 0 26px rgba(255,214,60,.25); }
-.bust canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.bust .bface { display: none; }
-.bust .q { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 180px; font-weight: 1000; color: var(--y1); opacity: .6; }
-.bust.rand .q { display: flex; } .bust.rand canvas { display: none; }
-.bust .who { position: absolute; top: 8px; right: 12px; background: var(--y2); color: #1b3d00; font-weight: 900; padding: 1px 12px; border-radius: 8px; font-size: 18px; }
+.pic { position: relative; width: 320px; height: 400px; border-radius: 18px; overflow: hidden; background: radial-gradient(circle at 50% 75%, #1f9a3e, #05260f 78%); border: 3px solid var(--y2); box-shadow: inset 0 0 40px rgba(0,0,0,.5), 0 0 26px rgba(255,214,60,.25); }
+.pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.pic > .q { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 220px; font-weight: 1000; color: var(--y1); opacity: .6; }
+.pic.rand > .q { display: flex; } .pic.rand > img { display: none; }
+.pic .who { position: absolute; top: 8px; right: 12px; z-index: 3; background: var(--y2); color: #1b3d00; font-weight: 900; padding: 1px 12px; border-radius: 8px; font-size: 18px; }
+.bust { position: absolute; z-index: 2; left: 8px; bottom: 8px; width: 150px; height: 130px; background: none; border: 0; box-shadow: none; }   /* بدون إطار ولا خلفية: المقاتل يظهر فوق الصورة مباشرة */
+.bust canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+.bust.rand { display: none; }
 .plate { text-align: center; line-height: 1.05; }
 .plate .nm { display: block; font-size: 34px; font-weight: 1000; color: var(--y1); text-shadow: 0 3px 0 #5a3d00; }
 .plate .en { font-size: 17px; letter-spacing: 3px; color: #8fe6a6; font-style: normal; }
@@ -88,10 +90,15 @@ h2, h3, p { margin: 0; }
 
 /* ---------- VS والنتيجة ---------- */
 #s-vs { justify-content: center; background: radial-gradient(circle at 50% 50%, #0d5a22, #020e06 80%); }
-.vsbox { display: flex; align-items: center; justify-content: center; gap: 40px; width: 100%; margin-top: 30px; }
-.vside { position: relative; width: 430px; text-align: center; animation: vsIn .5s cubic-bezier(.2,1.2,.4,1) both; }
+.vsbg { position: absolute; top: 0; width: 640px; height: 720px; object-fit: cover; object-position: 50% 0; opacity: .42; z-index: 0; pointer-events: none; animation: vsbgIn .8s ease both; }
+.vsbg.l { left: 0; -webkit-mask-image: linear-gradient(to right, #000 62%, transparent 100%); mask-image: linear-gradient(to right, #000 62%, transparent 100%); }
+.vsbg.r { right: 0; -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%); mask-image: linear-gradient(to left, #000 62%, transparent 100%); }
+@keyframes vsbgIn { from { opacity: 0; transform: scale(1.08); } }
+#s-vs .vsbox, #s-vs .stagename, #s-vs .rnd { position: relative; z-index: 1; }
+.vsbox { display: flex; align-items: center; justify-content: center; gap: 40px; width: 100%; margin-top: 30px; direction: ltr; }   /* اللاعب الأول يسار والثاني يمين، يتواجهون */
+.vside { position: relative; direction: rtl; width: 430px; text-align: center; animation: vsIn .5s cubic-bezier(.2,1.2,.4,1) both; }
 .vside.r { animation-name: vsInR; }
-@keyframes vsIn { from { transform: translateX(300px); opacity: 0; } } @keyframes vsInR { from { transform: translateX(-300px); opacity: 0; } }
+@keyframes vsIn { from { transform: translateX(-300px); opacity: 0; } } @keyframes vsInR { from { transform: translateX(300px); opacity: 0; } }
 .vside canvas { width: 400px; height: 340px; image-rendering: pixelated; }
 .vside .bigface { display: none; }
 .vside b { display: block; font-size: 48px; font-weight: 1000; color: var(--y1); text-shadow: 0 4px 0 #5a3d00; line-height: 1.1; }

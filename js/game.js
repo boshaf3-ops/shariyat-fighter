@@ -42,7 +42,7 @@ async function boot() {
   $('loadBox').hidden = true; $('pressAny').hidden = false;
   G.ready = true; G.screen = 'title';
   startAttract();
-  const faces = SH.CHARS.map(c => SH.face(c.id)), idles = SH.CHARS.map(c => SH.sheetPath(c.id + '_idle'));
+  const faces = SH.CHARS.map(c => SH.face(c.id)).concat(SH.CHARS.map(c => SH.portrait(c.id))), idles = SH.CHARS.map(c => SH.sheetPath(c.id + '_idle'));
   SH.preload(faces.concat(idles));
   const q = new URLSearchParams(location.search);
   if (q.get('fight')) { const [a, b] = q.get('fight').split(','); G.mode = q.get('mode') || 'training'; G.picks = [a, b || '02']; G.stage = (SH.STAGES.some(s => s.id === q.get('stage')) ? q.get('stage') : '') || 'primary_religious_institute'; startMatch(); }
@@ -233,6 +233,7 @@ function renderSel() {
   const setSide = (side, id, who, isRand) => {
     const el = $(side === 'L' ? 'prevL' : 'prevR'); pv[side].id = id;
     const c = id && SH.byId[id]; el.querySelector('.bust').classList.toggle('rand', !c);
+    const pic = el.querySelector('.pic'); pic.classList.toggle('rand', !c); if (c) pic.querySelector('img').src = SH.portrait(c.id); else pic.querySelector('img').removeAttribute('src');
     el.querySelector('.nm').textContent = c ? c.ar : (isRand ? 'عشوائي' : '—'); el.querySelector('.en').textContent = c ? c.en : '';
     el.querySelector('.mv').innerHTML = c ? movesText(c.id) : (isRand ? 'يختار لك مقاتل عشوائي' : '&nbsp;');
     el.querySelector('.who').textContent = who;
@@ -287,8 +288,9 @@ async function startVS() {
   const sides = document.querySelectorAll('.vside');
   [[sides[0], a], [sides[1], b]].forEach(([el, c]) => { el.querySelector('b').textContent = c.ar; el.querySelector('i').textContent = c.en; });
   pv.L.id = a.id; pv.R.id = b.id; pv.vs = true;
+  $('s-vs').querySelector('.vsbg.l').src = 'img/portrait/' + a.id + '_vs.webp'; $('s-vs').querySelector('.vsbg.r').src = 'img/portrait/' + b.id + '_vs.webp';
   $('vsStage').textContent = SH.STAGES.find(s => s.id === G.stage).ar; $('vsLoad').textContent = 'جاري التحميل…';
-  const paths = SH.pathsFor(a.id).concat(SH.pathsFor(b.id), SH.COMMON, [SH.stageImg(G.stage).src]);
+  const paths = SH.pathsFor(a.id).concat(SH.pathsFor(b.id), SH.COMMON, [SH.stageImg(G.stage).src, 'img/portrait/' + a.id + '_vs.webp', 'img/portrait/' + b.id + '_vs.webp']);
   const t0 = performance.now();
   await SH.preload(paths, (d, t) => { $('vsLoad').textContent = 'جاري التحميل… ' + Math.round(d / t * 100) + '%'; });
   const wait = Math.max(0, 2600 - (performance.now() - t0)); await new Promise(r => setTimeout(r, wait));
