@@ -3,7 +3,7 @@
 'use strict';
 const C = SH.C, $ = id => document.getElementById(id), A = window.SHAudio;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحامر', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'قدرت', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي' };
+const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحامر', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي' };
 const cv = $('cv'), R = new SH.Renderer(cv), cvTop = $('cvTop'), R2 = new SH.Renderer(cvTop);
 const G = SH.game = { screen: 'title', mode: 'single', picks: [null, null], stage: null, match: null, playing: false, paused: false, intro: null, trainStage: 'primary_religious_institute', diff: localStorage.getItem('shariyat.diff') || 'normal' };
 

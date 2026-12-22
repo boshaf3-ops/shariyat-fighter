@@ -24,7 +24,7 @@ window.SH = window.SH || {};
     mk('06', 'أحمد إبليس', 'Ahmed Iblis', '#d94a4a', 'pixl', 1.17),
     mk('07', 'الشيخ عبدالله الحسيني', 'Sh. Abdullah Al-Husseini', '#b57bff', 'osama', 1),
     mk('08', 'هاني هنو', 'Hani Hanu', '#4fc3f7', 'ammar', 0.88),
-    mk('09', 'قدرت', 'Qudrat', '#4f8fff', 'alba', 1.15),
+    mk('09', 'عبدالقادر جودة', 'Abdulqader Jouda', '#4f8fff', 'alba', 1.15),
     mk('10', 'عبدالله عدنان', 'Abdullah Adnan', '#d9b36b', 'gale', 0.89),
     mk('11', 'رشيد', 'Rasheed', '#c9c9c9', 'ai', 0.98),
     mk('12', 'جدي', 'Jadi', '#ffd23f', 'flash', 1.04),
@@ -97,7 +97,7 @@ window.SH = window.SH || {};
   };
   SP['09'] = {
     combo: { name: 'اللهب الأزرق', shots: [{ f: 8, spr: T(12, 150, { fire: 1 }), speed: 1350, dmg: 20, hit: 'big', fx: 'flame', burn: 1, h: 54, glow: '#4fa8ff' }] },
-    super: { name: 'قنينة المهياوة العملاقة', shots: [{ f: 8, spr: T(13, 200, { wobble: 1 }), speed: 920, dmg: 36, hit: 'big', fx: 'iron_slam', h: 200, kd: true, floor: true, mz: [-50, -2], pierce: 0, ground: 1 }] }
+    super: { name: 'قنينة المهياوه العملاقة', shots: [{ f: 8, spr: T(13, 200, { wobble: 1 }), speed: 920, dmg: 36, hit: 'big', fx: 'iron_slam', h: 200, kd: true, floor: true, mz: [-50, -2], pierce: 0, ground: 1 }] }
   };
   SP['10'] = {
     combo: { name: 'قضم الظفر', shots: [{ f: 10, spr: { kind: 'img', src: 'img/fx/10_fingernail.png', w: 84, spin: 16 }, speed: 1500, dmg: 14, hit: 'light', fx: 'swing', h: 26 }] },
