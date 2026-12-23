@@ -126,10 +126,10 @@ function readInput(slot) {
 function pollPads() {
   const gps = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
   pads.forEach((pd, i) => {
-    const g = gps[i]; pd.h = {}; if (!g) return;
+    const g = gps[i], wasUp = pd.h && pd.h.up; pd.h = {}; if (!g) return;
     const b = n => g.buttons[n] && g.buttons[n].pressed, ax = g.axes[0] || 0, ay = g.axes[1] || 0;
     const h = {};
-    h.left = b(14) || ax < -0.4; h.right = b(15) || ax > 0.4; h.up = b(12) || ay < -0.6; h.down = b(13) || ay > 0.6;
+    h.left = b(14) || ax < -0.4; h.right = b(15) || ax > 0.4; h.up = b(12) || ay < (wasUp ? -0.35 : -0.6); h.down = b(13) || ay > 0.6;
     h.k = b(0) || b(1); h.l = b(2); h.s = b(3);
     if (Math.abs(ax) > 0.15 && !b(14) && !b(15)) { h.lean = Math.sign(ax); h.analog = 1; }
     pd.h = h;
@@ -173,7 +173,7 @@ document.addEventListener('pointerdown', e => {
     const r = st.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
     let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
     knob.style.transform = 'translate(' + dx * R * 0.6 + 'px,' + dy * R * 0.6 + 'px)';
-    touchHeld.left = dx < -0.3 ? 1 : 0; touchHeld.right = dx > 0.3 ? 1 : 0; touchHeld.up = dy < -0.5 ? 1 : 0; touchHeld.down = dy > 0.5 ? 1 : 0;
+    touchHeld.left = dx < -0.3 ? 1 : 0; touchHeld.right = dx > 0.3 ? 1 : 0; touchHeld.up = dy < (touchHeld.up ? -0.3 : -0.5) ? 1 : 0; touchHeld.down = dy > 0.5 ? 1 : 0;
     touchHeld.lean = Math.abs(dx) > 0.2 ? Math.sign(dx) : 0;
   }
   st.addEventListener('pointerdown', e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); e.preventDefault(); });

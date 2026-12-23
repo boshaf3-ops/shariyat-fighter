@@ -86,7 +86,10 @@ class Match {
   }
   jump(f, dir) {
     if (this.busy(f) || f.air) return false;
-    f.upLock = true; f.state = 'jump'; f.t = 0; f.jumpT = 0; f.y = 0; f.airAtk = null; f.airUsed = false; f.jumpVx = dir * (f.runJump ? 450 : 330); f.runJump = false; f.guard = false; f.buffer = null;
+    return this.leap(f, dir, 0);
+  }
+  leap(f, dir, t0) {
+    f.upLock = true; f.state = 'jump'; f.t = 0; f.jumpT = t0; f.again = t0 > 0; f.y = 0; f.airAtk = null; f.airUsed = false; f.jumpVx = dir * (f.runJump ? 450 : 330); f.runJump = false; f.guard = false; f.buffer = null;
     this.emit('jump', { slot: f.slot });
     return true;
   }
@@ -100,7 +103,7 @@ class Match {
     }
     if (inp.ps) { this.begin(f, 'super', true); return; }
     if (inp.pup) { const dir = jumpDir(inp); if (!this.jump(f, dir) && this.busy(f)) f.buffer = { name: 'jump', t: f.human ? 0.3 : 0.18, dir }; }
-    const press = move => { if (!this.begin(f, move)) { if (this.busy(f) || f.air) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; } };
+    const press = move => { if (!this.begin(f, move)) { if (this.busy(f) || f.air || (f.human && f.state === 'jump')) f.buffer = { name: move, t: f.human ? 0.3 : 0.18 }; } };
     if (inp.pl || inp.pk) this.tap(f);
     const sp2 = SH.SPEC[f.id] && SH.SPEC[f.id].combo2;
     if (sp2 && inp.pc2 && !f.air) { f.pending = null; f.pendingK = null; this.begin(f, 'combo2', true); return; }
@@ -844,7 +847,7 @@ class Match {
 
   /* ---------- كل مقاتل كل خطوة ---------- */
   updateFighter(f, o, inp, dt) {
-    if (!inp.up) f.upLock = false;     // لازم تفلت زر القفز وتضغطه من جديد: الإمساك ما يكرر القفز
+    if (!inp.up || f.human) f.upLock = false;     // اللاعب: دام زر فوق مضغوط ينط من جديد كل ما ينزل. الكمبيوتر لازم يفلت
     f.flash = Math.max(0, f.flash - dt); f.invuln = Math.max(0, f.invuln - dt);
     f.animT += dt; f.t += dt; f.hurtT += dt;
     if (f.hot > 0) f.hot -= dt; if (f.burn > 0) f.burn -= dt;
@@ -913,10 +916,16 @@ class Match {
         f.jumpT += dt * JUMP_RATE;
         const t = f.jumpT, t0 = 3 / 16, t1 = 13 / 16;
         if (t > t0 && t < t1) { const k = (t - t0) / (t1 - t0); f.y = 4 * JUMP_H * k * (1 - k); } else f.y = 0;
+        if (f.human && inp.up && t <= t0) { const d = jumpDir(inp); if (d && Math.sign(f.jumpVx) !== d) f.jumpVx = d * 330; }      // لف وهو يستعد للنطة: يروح بالاتجاه الجديد
         if (f.jumpT > t0 + 0.02) f.x = clamp(f.x + f.jumpVx * dt, C.LEFT, C.RIGHT);
         if (Math.abs(f.x - o.x) > C.MAX_GAP && Math.abs(f.x - o.x) > Math.abs(f.x - dt * f.jumpVx - o.x)) f.x -= f.jumpVx * dt;
         if (f.airAtk) this.runAirAttack(f, o, dt);
         if (this.freeze <= 0) this.handlePress(f, inp);
+        if (f.human && inp.up && inp.ps) { if (f.energy < C.SUPER_COST) this.emit('noenergy'); else f.buffer = { name: 'super', t: (1 - t) / JUMP_RATE + 0.15 }; }      // سوبر وهو ينط: ينطلق أول ما ينزل
+        if (f.human && inp.up && !inp.down && t >= 14.2 / 16 && !f.airAtk && this.freeze <= 0 && (!f.buffer || f.buffer.name === 'jump')) {      // نزل والزر لسا مضغوط: نطة ثانية على طول
+          const d = jumpDir(inp); f.runJump = Math.abs(f.jumpVx) > 400 && Math.sign(f.jumpVx) === d; f.face = o.x >= f.x ? 1 : -1;
+          this.emit('land', { slot: f.slot }); this.leap(f, d, 1.2 / 16); break;
+        }
         if (f.jumpT >= 1) { f.y = 0; f.airAtk = null; f.state = 'land'; f.t = 0; this.emit('land', { slot: f.slot }); }
         break;
       }

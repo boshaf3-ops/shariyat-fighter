@@ -37,7 +37,7 @@ class Renderer {
       case 'backdash': key = id + '_backdash_hop'; fr = clamp(Math.floor(f.t / 0.52 * 16) + 1, 1, 16); break;
       case 'crouch': key = id + '_crouch'; fr = Math.min(9, Math.floor(f.animT * 16) + 1); break;
       case 'block': if (f.low) { key = id + '_crouch'; fr = 9; } else { fr = 4; } dx = -f.face * 4; break;
-      case 'jump': key = id + '_jump'; fr = clamp(Math.floor(f.jumpT * 16) + 1, 1, 16);
+      case 'jump': key = id + '_jump'; fr = f.again && f.jumpT < 3 / 16 ? 14 : clamp(Math.floor(f.jumpT * 16) + 1, 1, 16);      // نطة ورا نطة: يظل نازل ثم ينطلق
         if (f.airAtk) { const b = BB[key] && BB[key].bb[fr - 1], lift = b ? Math.max(0, -b[3]) : 0; key = id + (f.airAtk.kind === 'kick' ? '_kick' : '_punch'); fr = f.airAtk.frame; dy = -lift * S; }
         break;
       case 'land': if (BB[id + '_land']) { key = id + '_land'; fr = 8; } else { key = id + '_jump'; fr = 16; } break;
