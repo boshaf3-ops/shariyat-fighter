@@ -10,6 +10,8 @@ const GRAV = 4100, JUMP_VY = 1290, JUMP_RATE = 1.05, JUMP_H = 340;     // قفز
 const NOSE_LEN = [0, 0, 0, 0.04, 0.12, 0.28, 0.48, 0.72, 0.9, 1, 1, 0.75, 0.45, 0.16, 0, 0];
 const IN0 = { left: 0, right: 0, up: 0, down: 0, pup: 0, pl: 0, pk: 0, ps: 0, pleft: 0, pright: 0, run: 0, analog: 0, lean: 0 };
 const bbAt = (key, frame) => { const b = BB[key]; return b && b.bb[clamp(frame, 1, 16) - 1]; };
+// زلزال الاحتفال: متى يصير كل شي (بالثواني)
+const SIU = { kick: 0.14, arrive: 1.28, look: 1.42, smile: 1.62, front: 2.44, crouch: 2.56, jump: 2.74, land: 3.52, free: 4.35, stand: 4.62, end: 5.1 };
 const jumpDir = inp => inp.lean || (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
 
 class Fighter {
@@ -23,7 +25,7 @@ class Fighter {
     this.action = null; this.stun = 0; this.guard = false; this.low = false; this.invuln = 0; this.flash = 0;
     this.buffer = null; this.pending = null; this.hits = 0; this.hitTimer = 0; this.chain = 0;
     this.tapAt = -9; this.tapRate = 1; this.tapDir = 0; this.tapT = -9; this.walkDir = 0;
-    this.jumpT = 0; this.jumpVx = 0; this.airAtk = null; this.airUsed = false; this.held = null; this.burn = 0; this.hot = 0; this.hurtT = 0; this.fallDir = 1; this.kdPow = 1;
+    this.ball = null; this.jumpT = 0; this.jumpVx = 0; this.airAtk = null; this.airUsed = false; this.held = null; this.burn = 0; this.hot = 0; this.zap = 0; this.hurtT = 0; this.fallDir = 1; this.kdPow = 1;
   }
   get air() { return this.y > 2; }
   get h() { return this.state === 'crouch' || (this.action && this.action.r && this.action.r.low) || this.guard && this.low ? H_CROUCH : H_STAND; }
@@ -49,7 +51,7 @@ class Match {
   startRound() {
     this.round++; this.f[0].reset(480, 1); this.f[1].reset(1184, -1);
     this.proj.length = 0; this.ents.length = 0; this.fx.length = 0;
-    this.phase = 'ready'; this.pt = 0; this.timer = this.roundTime; this.hitstop = 0; this.freeze = 0; this.cut = null; this.punch = null; this.glare = null;
+    this.phase = 'ready'; this.pt = 0; this.timer = this.roundTime; this.hitstop = 0; this.freeze = 0; this.cut = null; this.punch = null; this.glare = null; this.focus = null;
     this.emit('round', { num: this.round, last: this.score[0] === this.winsNeeded - 1 && this.score[1] === this.winsNeeded - 1 });
   }
   busy(f) { return ['attack', 'hit', 'block', 'fall', 'down', 'getup', 'ko', 'land', 'win', 'backdash', 'held'].includes(f.state); }
@@ -171,7 +173,7 @@ class Match {
   // الشيخ صالح نور: لما يوصل للهزيمة يطلق ضربة شاملة تغطي الشاشة وتقضي على الخصم مهما كانت صحته
   lastStand(f, att) {
     f.hp = 1; f.lastRound = this.round; f.energy = 100;
-    f.state = 'idle'; f.stun = 0; f.y = 0; f.vy = 0; f.vx = 0; f.chain = 0; f.hits = 0; f.guard = false; f.held = null; f.buffer = null; f.pending = null; f.action = null; f.burn = 0; f.hot = 0; f.invuln = 6;
+    f.state = 'idle'; f.stun = 0; f.y = 0; f.vy = 0; f.vx = 0; f.chain = 0; f.hits = 0; f.guard = false; f.held = null; f.buffer = null; f.pending = null; f.action = null; f.burn = 0; f.hot = 0; f.zap = 0; f.invuln = 6;
     if (att && att.state === 'attack') { att.state = 'idle'; att.action = null; att.vx = 0; }
     this.ents.forEach(e => { if (e.song) this.emit('sfxstop', { s: e.song }); });
     this.proj.length = 0; this.ents.length = 0; this.hitstop = 0;
@@ -425,6 +427,8 @@ class Match {
       case 'quantum': this.runQuantum(f, o, a, fr, dt); break;
       case 'cart': this.runCart(f, o, a, fr, dt); break;
       case 'planet': this.runPlanet(f, o, a, fr, dt); break;
+      case 'bicycle': this.runBicycle(f, o, a, dt); break;
+      case 'siu': this.runSiu(f, o, a, dt); break;
     }
   }
   specialFx(f, o, a, fr, dt) {
@@ -765,6 +769,170 @@ class Match {
     this.emit('sfx', { s: 'planet_throw', slot: f.slot }); this.shake = Math.max(this.shake, 15); this.addFx('ring', x0, p.y, { life: 0.3, sc: 2, col: this.th.l }); this.sparks(x0, p.y - 60, 20, 760, this.th);
     this.ents.push({ type: 'planet', owner: f.slot, face, x: x0, y: p.y, x0, y0: p.y, tx: x0 + face * d, T: Math.max(0.3, d / spec.speed), t: 0, st: 'fly', r: spec.r, dmg: spec.dmg, n: 0, rot: p.t * 0.5, song: spec.song });
   }
+  /* الكرة المرافقة (إبراهيم الشرقي): كرة لها فيزياء حقيقية (جاذبية، ارتداد، دحرجة) تنطط يمه وهو واقف ويمشي قدام وورا ويركض وينط.
+     شكل فقط: ما تضرب ولا تنضرب. y = ارتفاع مركزها عن الأرض. وقت الطيحة تفلت منه وتتدحرج، ولما يقوم ترجع له */
+  updateBall(f, dt, gap) {
+    const q = SH.SPEC[f.id].ball, R = q.d / 2, G = 2500, dir = f.face, st = f.state;
+    let b = f.ball; if (!b) b = f.ball = { x: f.x + dir * q.x, y: R, r: 0, vx: 0, vy: 0, rot: 0, sq: 0, px: f.x, off: false };
+    const vf = (f.x - b.px) / dt, loose = ['fall', 'down', 'ko', 'held'].includes(st) || f.hp <= 0; b.px = f.x;
+    if (st === 'attack' && f.action && f.action.ball) return;            // الكومبو والسوبر يحركونها بنفسهم
+    if (b.ctl) { b.ctl = false; b.el = 0; b.r = Math.max(0, b.y - R); b.vx = 0; b.vy = Math.min(0, b.vy); }
+    if (b.off) { if (this.ents.some(e => e.type === 'zball' && e.owner === f.slot)) return; b.off = false; b.el = 0; b.x = f.x + dir * q.x; b.r = 900; b.vx = 0; b.vy = -400; }        // ترجع له من فوق
+    const fwd = Math.abs(vf) > 30 && (st === 'walk' || st === 'run') ? Math.sign(vf) * dir : 0;          // 1 لقدام، -1 لورا
+    const H = st === 'win' ? 170 : st === 'run' ? 62 : st === 'crouch' || (f.guard && f.low) ? 52 : f.y > 2 ? 44 : fwd ? 88 : 104;       // ارتفاع النطة حسب حركته
+    const base = f.y > 2 && !loose ? f.y * 0.55 : 0;                    // وهو طاير الكرة ترتفع مع رجله (r: ارتفاعها عن مستوى رجله)
+    if (loose) b.r = Math.max(0, b.y - R);
+    if (!loose) {
+      const far = q.x + (st === 'run' ? 46 : fwd > 0 ? 20 : fwd < 0 ? -4 : 0), tx = f.x + dir * Math.min(far, Math.max(48, gap - 92)), w = b.back ? 6.5 : st === 'run' ? 15 : 12; if (b.back && Math.abs(tx - b.x) < 24) b.back = false;
+      b.vx += ((tx - b.x) * w * w - (b.vx - vf) * 2 * w) * dt;
+    } else if (b.r <= 1) b.vx *= Math.exp(-1.6 * dt);
+    b.vy -= G * dt; b.x += b.vx * dt; b.r += b.vy * dt;
+    if (b.x < 60 || b.x > C.WORLD - 60) { b.x = clamp(b.x, 60, C.WORLD - 60); if (loose) b.vx *= -0.6; }
+    if (b.r <= 0) {
+      b.r = 0; const hit = -b.vy;
+      if (loose) b.vy = hit > 120 ? hit * 0.62 : 0; else b.vy = Math.sqrt(2 * G * H);
+      if (hit > 120) { b.sq = Math.min(1, hit / 700); b.hits = (b.hits || 0) + 1; }
+    }
+    b.y = R + base + b.r; b.sq = Math.max(0, b.sq - dt * 9);
+    b.rot = (b.rot + (b.vx / R * 0.8 + (loose ? 0 : dir * 2.2)) * dt) % (Math.PI * 2);
+  }
+  /* الدبل كيك البرقي (إبراهيم الشرقي): يرفع الكرة برجله، ينط للسما وراها، يميل على ظهره ويضربها فوق، ثم يتشقلب وينزل */
+  runBicycle(f, o, a, dt) {
+    const sp = a.spec, face = a.face, [U, J, K, D, E] = sp.at, t = a.k = (a.k || 0) + dt, b = f.ball, th = this.th, ez = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+    const u = clamp((t - J) / (D - J), 0, 1); a.flying = t >= J && t < D; a.lift = a.flying ? sp.lift * (1 - Math.pow(Math.abs(2 * u - 1), 2.3)) : 0;
+    // مقصّية مقلوبة: يلف وظهره للخصم، يرجع بجسمه لين يصير راسه تحت وصوب الخصم ورجله فوق، يضربها من فوق راسه، ويكمّل الشقلبة وينزل مواجه الخصم
+    const lean = t < J ? 0 : 0.82 * ez((t - J) / 0.26) + 0.5 * ez((t - K + 0.07) / 0.07) + 0.35 * ez((t - K) / 0.12) + (6.283 - 1.67) * ez((t - K - 0.12) / (D - K - 0.18));
+    a.flip = t >= J - 0.05 && lean < 3.7; a.pv = [8, 78]; a.rot = t < J || t >= D - 0.06 ? 0 : a.flip ? -lean : lean;
+    const fr = t < 0.05 ? 1 : t < 0.11 ? 2 : t < 0.17 ? 3 : t < U ? 4 : t < U + 0.09 ? 5 : t < J - 0.05 ? 6 : t < J ? 14 : t < J + 0.1 ? 7 : t < J + 0.22 ? 8 : t < K - 0.04 ? 9 : t < K + 0.1 ? 10 : t < K + 0.15 ? 11 : t < D - 0.09 ? 7 : t < D ? 13 : t < D + 0.12 ? 14 : t < E - 0.05 ? 15 : 16;
+    a.frame = Math.min(fr, 14); a.pk = '34_combo'; a.pf = fr; a.t = t >= E ? 16 / a.fps + 0.001 : 4 / a.fps; a.air = a.flying;
+    if (a.flying && t > J + 0.12) f.invuln = Math.max(f.invuln, 0.05);
+    const at = (x, y) => [f.x + face * x, y], kick = [52, 288 + sp.lift];                       // مكان الكرة لحظة الضربة: فوق راسه عند طرف رجله
+    if (t < K) {
+      a.ball = true; b.ctl = true; const bx = b.x, by = b.y; let q;
+      if (!a.b0) a.b0 = [(b.x - f.x) * face, b.y];
+      const mix = (p, r, k) => at(p[0] + (r[0] - p[0]) * k, p[1] + (r[1] - p[1]) * k), low = [106, 34], hi = [126, 136];
+      if (t < 0.12) q = mix(a.b0, low, ez(t / 0.12)); else if (t < U) q = mix(low, hi, Math.pow((t - 0.12) / (U - 0.12), 2));
+      else { const T = K - U, G = 3000, s = t - U, v = (kick[1] - hi[1] + 0.5 * G * T * T) / T; q = at(hi[0] + (kick[0] - hi[0]) * s / T, hi[1] + v * s - 0.5 * G * s * s); }
+      b.x = q[0]; b.y = q[1]; b.vx = (b.x - bx) / dt; b.vy = (b.y - by) / dt; b.rot += face * dt * (t < U ? 6 : 17); b.sq = 0; b.el = clamp((t - J) / (K - J), 0, 1);
+    }
+    if (t >= U && !a.ev.up) { a.ev.up = 1; this.emit('sfx', { s: 'ball_kick', slot: f.slot }); this.addFx('ring', b.x, b.y, { life: 0.28, sc: 0.8, col: '#ffffff' }); this.sparks(b.x, b.y, 9, 420, th, 260); }
+    if (t >= J && !a.ev.jump) { a.ev.jump = 1; this.emit('jump', { slot: f.slot }); this.emit('sfx', { s: 'kame_charge', slot: f.slot }); this.shake = Math.max(this.shake, 6); this.addFx('gwave', f.x, 0, { life: 0.4, sc: 0.5, th, bk: 1 }); for (let i = 0; i < 6; i++) this.addFx('dust', f.x + (i - 2.5) * 22, 4, { life: 0.5, sc: 1, vx: (i - 2.5) * 80 }); }
+    if (t > J && t < K && this.rand() < 0.9) { const g = this.rand() * 6.283, d = 80 + this.rand() * 110; this.addFx('spk', b.x + Math.cos(g) * d, b.y + Math.sin(g) * d, { life: 0.18, vx: -Math.cos(g) * d * 5, vy: -Math.sin(g) * d * 5, w: 3 + this.rand() * 4, th }); }       // كهرباء تتجمع على الكرة
+    if (t > J && t < K && this.rand() < 0.6) this.addFx('spk', f.x + (this.rand() - 0.5) * 110, a.lift + this.rand() * 60, { life: 0.25, vx: 0, vy: -300 - this.rand() * 300, w: 3 + this.rand() * 3, th });
+    if (t >= K && !a.ev.kick) {
+      a.ev.kick = 1; a.ball = false; const [x, y] = at(kick[0], kick[1]); b.x = x; b.y = y; b.off = true; b.el = 0;
+      const dx = o.x - x, dy = 140 - y, L = Math.hypot(dx, dy) || 1;
+      this.ents.push({ type: 'zball', owner: f.slot, face, x, y, x0: x, y0: y, vx: dx / L * sp.speed, vy: dy / L * sp.speed, t: 0, st: 'fly', n: 0, rot: b.rot, dmg: sp.dmg, seed: Math.floor(this.rand() * 999) });
+      this.emit('sfx', { s: 'zap_kick', slot: f.slot }); this.hitstop = Math.max(this.hitstop, 0.1); this.shake = Math.max(this.shake, 16);
+      this.addFx('pow', x, y, { life: 0.34, sc: 1.15, th, seed: this.rand() * 99 }); this.addFx('rays', x, y, { life: 0.4, sc: 0.8, th, seed: 6, bk: 1 }); this.addFx('ring', x, y, { life: 0.3, sc: 2, col: '#ffffff' }); this.sparks(x, y, 22, 900, th);
+      this.punch = { x, y, t: 0, life: 0.3, a: 0.07 }; this.glare = { t: 0, life: 0.14, a: 0.3, col: th.l };
+    }
+    if (t >= D && !a.ev.land) { a.ev.land = 1; this.emit('land', { slot: f.slot }); this.shake = Math.max(this.shake, 5); for (let i = 0; i < 6; i++) this.addFx('dust', f.x + (i - 2.5) * 26, 4, { life: 0.45, sc: 1, vx: (i - 2.5) * 80 }); }
+  }
+  /* الكرة وهي صاعقة: تنزل بالميل على الخصم، تلصق فيه وتكهربه، وبعدها ترتد وترجع لإبراهيم */
+  updateZball(e, i, att, tgt, dt) {
+    this.lvl = 1; const th = this.th = SH.themeOf(att.id), R = SH.SPEC[att.id].ball.d / 2, b = att.ball, alive = () => this.ents.indexOf(e) >= 0; e.rot += dt * e.face * 26;
+    const back = (vx, vy) => { const k = this.ents.indexOf(e); if (k >= 0) this.ents.splice(k, 1); if (!b) return; b.off = false; b.ctl = false; b.back = true; b.x = e.x; b.y = e.y; b.r = Math.max(0, e.y - R); b.vx = vx; b.vy = vy; b.px = att.x; };
+    if (e.st === 'fly') {
+      const lim = 240 * dt, end = e.x + e.vx * Math.max(0, (e.y - 140) / Math.max(1, -e.vy)); e.x += clamp(tgt.x - end, -lim, lim);        // يتبع الخصم على خفيف
+      e.x += e.vx * dt; e.y += e.vy * dt;
+      for (let k = 0; k < 2; k++) this.addFx('spk', e.x - e.vx * dt * this.rand(), e.y - e.vy * dt * this.rand(), { life: 0.28, vx: (this.rand() - 0.5) * 420, vy: (this.rand() - 0.3) * 420, w: 3 + this.rand() * 4, th });
+      if (Math.abs(tgt.x - e.x) < HALF + R + 14 && e.y < tgt.y + tgt.h + R && e.y > tgt.y - R && this.vulnerable(tgt)) { e.st = 'shock'; e.t = 0; this.emit('sfx', { s: 'shock', slot: att.slot }); this.addFx('rays', e.x, e.y, { life: 0.4, sc: 0.8, th, seed: 3, bk: 1 }); }
+      else if (e.y <= R || e.x < -200 || e.x > C.WORLD + 200) {                    // ما صابت: تنفجر على الأرض وترتد
+        e.y = R; this.emit('sfx', { s: 'boom', slot: att.slot }); this.emit('sfx', { s: 'zap', slot: att.slot }); this.shake = Math.max(this.shake, 14);
+        this.addFx('pow', e.x, 40, { life: 0.4, sc: 1.1, th, seed: this.rand() * 99, bk: 1 }); this.addFx('gwave', e.x, 0, { life: 0.5, sc: 0.7, th, bk: 1 }); this.addFx('crack', e.x, 0, { life: 1.1, sc: 0.6, th, bk: 1, seed: Math.floor(this.rand() * 9999) }); this.sparks(e.x, 30, 20, 760, th, 260);
+        if (Math.abs(tgt.x - e.x) < 135 && tgt.y < 70 && this.vulnerable(tgt)) { tgt.zap = 0.5; this.strike(att, tgt, { dmg: 10, push: 50, stun: 0.4, kd: true, special: true, sfx: 'big', hy: tgt.y + 90, col: th.l }); }
+        back(-e.face * 120, 900);
+      }
+      return;
+    }
+    // تكهرب: أربع ضربات والكرة لاصقة في صدره تلف
+    const dir = Math.sign(tgt.x - att.x) || e.face; e.x += (tgt.x - dir * 34 - e.x) * Math.min(1, dt * 16); e.y += (tgt.y + tgt.h * 0.56 - e.y) * Math.min(1, dt * 16); this.shake = Math.max(this.shake, 5);
+    if (this.rand() < 0.8) this.sparks(tgt.x + (this.rand() - 0.5) * 70, tgt.y + 40 + this.rand() * 210, 2, 460, th);
+    if (e.n < e.dmg.length && e.t >= e.n * 0.15) {
+      const last = ++e.n === e.dmg.length, hit = this.vulnerable(tgt) && !this.blocking(tgt); if (hit) tgt.zap = last ? 0.75 : 0.4; this.lvl = last || e.n === 1 ? 1 : 0; if (!this.lvl) this.sparks(tgt.x, tgt.y + 150, 14, 620, th);        // الضربات اللي بالنص بدون انفجار عشان يبين وهو يتكهرب
+      this.strike(att, tgt, { dmg: e.dmg[e.n - 1], push: last ? 70 : 1, stun: 0.6, kd: last, special: true, sfx: last ? 'big' : 'heavy', shake: last ? 15 : 8, launch: 1.2, hy: tgt.y + tgt.h * 0.56, col: th.l }); if (!alive()) return;
+      if (last) { this.addFx('gwave', tgt.x, 0, { life: 0.5, sc: 0.7, th, bk: 1 }); this.emit('sfx', { s: 'zap_fire', slot: att.slot }); back(-dir * 200, 780); }
+    }
+  }
+  /* زلزال الاحتفال (إبراهيم الشرقي ورونالدو): الجدول الزمني كله بالثواني */
+  runSiu(f, o, a, dt) {
+    const sp = a.spec, face = a.face, b = f.ball, t = a.k = (a.k || 0) + dt, th = this.th, Q = SIU, edge = face > 0 ? f.x - this.cam : this.cam + C.W - f.x; let step = false;
+    const u = clamp((t - Q.jump) / (Q.land - Q.jump), 0, 1); a.flying = t >= Q.jump && t < Q.land; a.lift = a.flying ? sp.lift * (1 - Math.pow(Math.abs(2 * u - 1), 2.2)) : 0;
+    if (t < Q.free) f.invuln = Math.max(f.invuln, 0.1);
+    if (t > 0.45 && t < Q.look && edge < sp.gap + 90) { step = true; f.x = clamp(f.x + face * Math.min(sp.gap + 90 - edge, 330 * dt), C.LEFT, C.RIGHT); }        // لو وراه الجدار يتقدم عشان يكون لرونالدو مكان
+    const fr = t < 0.1 ? 1 : t < 0.44 ? 2 : t < Q.look ? 0 : t < Q.look + 0.1 ? 3 : t < Q.smile ? 4 : t < Q.front ? 5 : t < Q.crouch ? 6 : t < Q.jump ? 7 : t < Q.land ? (u < 0.22 ? 8 : u < 0.44 ? 9 : u < 0.55 ? 10 : u < 0.7 ? 11 : u < 0.83 ? 12 : 13) : t < Q.stand ? 14 : t < Q.stand + 0.3 ? 15 : 16;
+    a.pf = fr || (step ? Math.floor(t * 20) : Math.floor(t * 12)) % 16 + 1; a.pk = fr ? '34_super' : step ? '34_walk_forward' : '34_idle'; a.fr = fr;
+    a.frame = t < Q.stand ? 8 : 15; a.t = t >= Q.end ? 16 / a.fps + 0.001 : (t < Q.stand ? 1.5 : 15) / a.fps; a.air = a.flying;
+    const mid = f.x - face * sp.gap / 2;
+    // الكرة: شوتة لفوق لين تختفي، وترجع بعد الزلزال
+    if (t < Q.free && !b.off) {
+      a.ball = true; b.ctl = true; if (!a.b0) a.b0 = [(b.x - f.x) * face, b.y];
+      if (t < Q.kick) { const k = t / Q.kick; b.x = f.x + face * (a.b0[0] + (112 - a.b0[0]) * k); b.y = a.b0[1] + (150 - a.b0[1]) * k * k; b.vy = 0; b.rot += face * dt * 8; }
+      else { b.y += 2500 * dt; b.x += face * 60 * dt; b.rot += face * dt * 22; for (let i = 0; i < 2; i++) this.addFx('spk', b.x + (this.rand() - 0.5) * 30, b.y - 30, { life: 0.3, vx: (this.rand() - 0.5) * 80, vy: -200 - this.rand() * 400, w: 4 + this.rand() * 4, th }); if (b.y > 900) b.off = true; }
+    }
+    if (t >= Q.kick && !a.ev.kick) { a.ev.kick = 1; this.emit('sfx', { s: 'ball_kick', slot: f.slot }); this.emit('sfx', { s: 'ball_up', slot: f.slot }); this.shake = Math.max(this.shake, 9); this.addFx('ring', b.x, b.y, { life: 0.3, sc: 1.4, col: '#ffffff' }); this.addFx('rays', b.x, b.y, { life: 0.35, sc: 0.6, th, seed: 2, bk: 1 }); this.sparks(b.x, b.y, 16, 620, th, 320); }
+    if (t >= 0.38 && !a.ev.guest) {
+      a.ev.guest = 1; const x = face > 0 ? Math.min(f.x - 560, this.cam - 130) : Math.max(f.x + 560, this.cam + C.W + 130);
+      this.ents.push({ type: 'guest', owner: f.slot, face, dir: face, x, y: 0, t: 0, st: 'run', fr: 1, key: sp.guest, song: 'crowd_rise' }); this.emit('sfx', { s: 'crowd_rise', slot: f.slot });
+    }
+    if (t > Q.look - 0.15 && t < Q.jump + 0.1) { const q = this.focus || (this.focus = { k: 0 }); q.x = mid; q.y = 215; q.z = 1.34; q.until = this.now + 0.05; }      // تقريب على الابتسامة
+    [[Q.smile + 0.18, -face * (sp.gap - 24), 240], [Q.smile + 0.4, -face * 24, 241]].forEach(([at, dx, y], i) => { if (t < at || a.ev['g' + i]) return; a.ev['g' + i] = 1; this.addFx('glint', f.x + dx, y, { life: 0.42, sc: 0.62 }); this.emit('sfx', { s: 'glint', slot: f.slot }); });
+    if (t >= Q.jump && !a.ev.jump) { a.ev.jump = 1; this.emit('sfx', { s: 'siu_jump', slot: f.slot }); this.shake = Math.max(this.shake, 8); [f.x, f.x - face * sp.gap].forEach(x => { this.addFx('gwave', x, 0, { life: 0.4, sc: 0.45, th, bk: 1 }); for (let i = 0; i < 6; i++) this.addFx('dust', x + (i - 2.5) * 22, 4, { life: 0.5, sc: 1, vx: (i - 2.5) * 90 }); }); }
+    if (a.flying && this.rand() < 0.9) { const x = this.rand() < 0.5 ? f.x : f.x - face * sp.gap; this.addFx('spk', x + (this.rand() - 0.5) * 120, a.lift + this.rand() * 180, { life: 0.3, vx: 0, vy: (u < 0.5 ? -1 : 1) * (260 + this.rand() * 360), w: 3 + this.rand() * 4, th }); }
+    if (t >= Q.land && !a.ev.land) {
+      a.ev.land = 1; this.emit('sfx', { s: 'siu', slot: f.slot }); this.emit('sfx', { s: 'siu_land', slot: f.slot }); this.quake(mid, th, 0.8);
+      [f.x, f.x - face * sp.gap].forEach((x, i) => { this.addFx('crack', x, 0, { life: 1.9, sc: 0.8, th, bk: 1, seed: Math.floor(this.rand() * 9999) }); this.addFx('gwave', x, 0, { t: -0.05 * i, life: 0.6, sc: 0.8, th, bk: 1 }); });
+      this.addFx('siu', mid, 430, { life: 1.35, th, bk: 0 });
+      const dir = o.x >= f.x ? 1 : -1; this.ents.push({ type: 'siuwave', owner: f.slot, face: dir, x: f.x + dir * 40, y: 0, t: -0.26, st: 'go', go: 70, n: 0, v: sp.speed, dmg: sp.dmg });
+    }
+    if (t > Q.land && t < Q.stand - 0.25) {                                    // حلقات الصيحة من فمهم، وفلاشات الجمهور
+      a.roarT = (a.roarT || 0) - dt; if (a.roarT <= 0) { a.roarT = 0.14; [f.x + face * 30, f.x - face * (sp.gap - 30)].forEach(x => this.addFx('sonic', x, 208, { life: 0.5, sc: 0.8, face, th })); }
+      if (this.rand() < 0.35) this.addFx('glint', this.cam + this.rand() * C.W, 330 + this.rand() * 230, { life: 0.3, sc: 0.5 + this.rand() * 0.5, bk: 1 });
+      this.shake = Math.max(this.shake, 5);
+    }
+    if (t >= Q.free && !a.ev.back) { a.ev.back = 1; a.ball = false; b.ctl = false; b.off = false; b.el = 0; b.x = f.x + face * SH.SPEC[f.id].ball.x; b.r = 980; b.vx = 0; b.vy = -500; }
+  }
+  /* رونالدو: يركض من ورا، يوقف، يبتسم، ينط وينزل مع إبراهيم بنفس اللحظة، ثم يرجع من وين ما جا */
+  updateGuest(e, i, att, dt) {
+    const a = att.state === 'attack' && att.action && att.action.spec && att.action.spec.special === 'siu' ? att.action : null, t = a ? a.k : 0, Q = SIU, run = () => 1 + Math.floor(e.t * 8.5) % 2;
+    if (e.st !== 'leave' && (!a || t >= Q.stand + 0.22)) { e.st = 'leave'; e.t = 0; e.v = 120; }
+    if (e.st === 'leave') {
+      e.dir = -e.face; e.v = Math.min(980, e.v + 2600 * dt); e.x += e.dir * e.v * dt; e.y = Math.abs(Math.sin(e.t * 8.5 * 3.14)) * 9; e.fr = run();
+      if (e.x < this.cam - 170 || e.x > this.cam + C.W + 170) this.ents.splice(this.ents.indexOf(e), 1); return;
+    }
+    const gx = att.x - e.face * a.spec.gap;
+    if (t < Q.arrive) {
+      e.x += (gx - e.x) * Math.min(1, dt / Math.max(dt, Q.arrive - t)); e.y = Math.abs(Math.sin(e.t * 8.5 * 3.14)) * 9; e.fr = run();
+      if (this.rand() < 0.4) this.addFx('dust', e.x - e.face * 30, 4, { life: 0.4, sc: 0.7, vx: -e.face * 120 }); return;
+    }
+    if (!e.stop) { e.stop = 1; this.shake = Math.max(this.shake, 4); for (let k = 0; k < 7; k++) this.addFx('dust', gx + e.face * (20 + k * 9), 4, { life: 0.5, sc: 1, vx: e.face * (60 + k * 40) }); }
+    e.x = gx + e.face * 16 * Math.max(0, 1 - (t - Q.arrive) / 0.16) * (t - Q.arrive < 0.16 ? 1 : 0); e.y = a.lift || 0;
+    e.fr = t < Q.look + 0.02 ? 3 : t < Q.smile ? 4 : t < Q.front ? 5 : t < Q.crouch ? 6 : t < Q.stand ? a.fr : 15;
+  }
+  /* الزلزال: انفجارات تطلع من الأرض وحدة ورا وحدة لين الخصم، وهناك الانفجار الكبير */
+  updateSiuwave(e, i, att, tgt, dt) {
+    const th = this.th, alive = () => this.ents.indexOf(e) >= 0;
+    if (e.st === 'go') {
+      if (e.t < 0) { this.shake = Math.max(this.shake, 14); return; }             // الصيحة تنسمع أول، وبعدها الانفجار يمشي للخصم
+      const d = e.v * dt; e.x += e.face * d; e.go += d; this.shake = Math.max(this.shake, 10);
+      if (e.go >= 92) {
+        e.go -= 92; e.n++; const h = 1 + 0.35 * (e.n % 2);
+        this.addFx('pow', e.x, 62 * h, { life: 0.55, sc: 0.95 * h, th, seed: this.rand() * 99, fire: 1, bk: 1 }); this.addFx('gfire', e.x + (this.rand() - 0.5) * 30, 0, { life: 0.5, sc: 1.7 * h, th, bk: 1 }); this.addFx('crack', e.x, 0, { life: 1.3, sc: 0.5, th, bk: 1, seed: Math.floor(this.rand() * 9999) });
+        for (let k = 0; k < 4; k++) this.addFx('rock', e.x + (this.rand() - 0.5) * 60, 8, { life: 0.8, vx: (this.rand() - 0.5) * 420, vy: 320 + this.rand() * 420, g: 1700, w: 7 + this.rand() * 9, spin: (this.rand() - 0.5) * 14 }); this.sparks(e.x, 30, 8, 640, th, 360);
+        if (e.n % 2) this.emit('sfx', { s: 'siu_roll', slot: att.slot });
+      }
+      const k = (tgt.x - e.x) * e.face;
+      if (k < 36 && k > -110 && tgt.y < 130 && this.vulnerable(tgt)) { e.st = 'burst'; e.t = 0; e.n = 0; return; }
+      if (e.x < C.LEFT - 160 || e.x > C.RIGHT + 160) this.ents.splice(i, 1); return;
+    }
+    this.shake = Math.max(this.shake, 9); if (this.rand() < 0.7) this.addFx('gfire', tgt.x + (this.rand() - 0.5) * 130, 0, { life: 0.4, sc: 1.4 + this.rand(), th, bk: this.rand() < 0.6 ? 1 : 0 });
+    if (e.n < e.dmg.length && e.t >= [0, 0.17, 0.38][e.n]) {
+      const last = ++e.n === e.dmg.length, x = tgt.x;
+      this.strike(att, tgt, { dmg: e.dmg[e.n - 1], push: last ? 70 : 3, stun: 0.6, kd: last, special: true, sfx: last ? 'big' : 'heavy', shake: last ? 30 : 14, launch: 1.55, burn: last, hy: tgt.y + 120, col: th.l }); if (!alive()) return;
+      this.emit('sfx', { s: last ? 'boom_big' : 'boom', slot: att.slot }); if (last) { this.quake(x, th, 0.95); this.ents.splice(this.ents.indexOf(e), 1); } else this.addFx('pow', x, 70, { life: 0.5, sc: 1.2, th, seed: this.rand() * 99, fire: 1, bk: 1 });
+    }
+  }
   updatePlanet(e, i, att, tgt, dt) {
     e.rot += dt * e.face * (e.st === 'grind' ? 15 : 7);
     const free = () => this.ents.indexOf(e) >= 0, near = () => Math.abs(tgt.x - e.x) < e.r + HALF * 0.5 && tgt.y < 150;
@@ -902,6 +1070,9 @@ class Match {
       else if (e.type === 'pillar') this.updatePillar(e, i, att, tgt, dt);
       else if (e.type === 'planet') this.updatePlanet(e, i, att, tgt, dt);
       else if (e.type === 'show') this.updateShow(e, i);
+      else if (e.type === 'zball') this.updateZball(e, i, att, tgt, dt);
+      else if (e.type === 'guest') this.updateGuest(e, i, att, dt);
+      else if (e.type === 'siuwave') this.updateSiuwave(e, i, att, tgt, dt);
       else if (e.type === 'meteor') {
         if (e.st === 'fall') {
           e.y -= e.speed * dt; e.x = e.tx - e.face * Math.max(0, e.y) * 0.28;
@@ -952,7 +1123,7 @@ class Match {
     if (!inp.up || f.human) f.upLock = false;     // اللاعب: دام زر فوق مضغوط ينط من جديد كل ما ينزل. الكمبيوتر لازم يفلت
     f.flash = Math.max(0, f.flash - dt); f.invuln = Math.max(0, f.invuln - dt);
     f.animT += dt; f.t += dt; f.hurtT += dt;
-    if (f.hot > 0) f.hot -= dt; if (f.burn > 0) f.burn -= dt;
+    if (f.hot > 0) f.hot -= dt; if (f.burn > 0) f.burn -= dt; if (f.zap > 0) f.zap -= dt;
     if (f.hitTimer > 0) { f.hitTimer -= dt; if (f.hitTimer <= 0 && f.state !== 'hit') { f.hits = 0; f.chain = 0; } }
     if (f.buffer) { f.buffer.t -= dt; if (f.buffer.t <= 0) f.buffer = null; }
     // أمان: أي مقاتل مرفوع عن الأرض وهو مو بحالة قفز/سقوط/ممسوك لازم ينزل (ما يعلق بالهوا)
@@ -970,7 +1141,7 @@ class Match {
     if (f.hp <= 0 && f.state !== 'fall' && f.state !== 'ko' && f.state !== 'down') this.knockdown(f, -f.face, 1.2);
 
     const away = f.face === 1 ? inp.left : inp.right;
-    const threat = o.state === 'attack' && Math.abs(o.x - f.x) < 360 || this.proj.some(p => p.owner !== f.slot && Math.abs(p.x - f.x) < 420 && (p.vx * (f.x - p.x)) > 0) || this.ents.some(e => e.owner !== f.slot && Math.abs(e.x - f.x) < 400);
+    const threat = o.state === 'attack' && Math.abs(o.x - f.x) < 360 || this.proj.some(p => p.owner !== f.slot && Math.abs(p.x - f.x) < 420 && (p.vx * (f.x - p.x)) > 0) || this.ents.some(e => e.owner !== f.slot && e.type !== 'guest' && Math.abs(e.x - f.x) < 400);
     const canGuard = !this.busy(f) && !f.air && (f.state === 'idle' || f.state === 'walk' || f.state === 'crouch');
     f.guard = canGuard && (!!inp.down || (!!away && threat));
     f.low = f.guard && !!inp.down;
@@ -1097,7 +1268,7 @@ class Match {
     const lowShot = this.proj.some(p => p.owner !== f.slot && (p.ground || p.h > 90 && p.y < 130 || p.floor) && Math.abs(p.x - f.x) < 330 && p.vx * (f.x - p.x) > 0);
     if (st.guard <= 0 && this.proj.some(p => p.tor && p.owner !== f.slot && (f.x - p.x) * p.face > 0 && (f.x - p.x) * p.face < 620) && this.rand() < D.block * dt * 6) st.guard = 0.75;      // ينزل تحت وابل الحبوب
     if (lowShot && !f.air && !this.busy(f) && this.rand() < D.block * dt * 12) { inp.up = 1; inp.pup = 1; return inp; }
-    if (this.ents.some(e => e.owner !== f.slot && Math.abs(e.x - f.x) < 260) && !f.air && !this.busy(f) && this.rand() < D.block * dt * 6) { inp.up = 1; inp.pup = 1; return inp; }
+    if (this.ents.some(e => e.owner !== f.slot && e.type !== 'guest' && Math.abs(e.x - f.x) < 260) && !f.air && !this.busy(f) && this.rand() < D.block * dt * 6) { inp.up = 1; inp.pup = 1; return inp; }
     if (st.guard > 0 && !f.air) { inp.down = 1; return inp; }
     if (this.busy(f) || f.air) return inp;
     if (st.hold > 0) { st.hold -= dt; if (st.plan === 'run') { walk(dir); inp.run = 1; if (dist < 200) st.hold = 0; } else if (st.plan === 'in') walk(dir); else if (st.plan === 'out') walk(-dir); return inp; }
@@ -1143,6 +1314,7 @@ class Match {
     });
     this.f.forEach((f, i) => this.updateFighter(f, this.f[1 - i], inp[i], dt));
     this.keepApart(dt);
+    this.f.forEach(f => { if (SH.SPEC[f.id].ball) this.updateBall(f, dt, Math.abs(this.f[1 - f.slot].x - f.x)); });
     this.updateProj(dt); this.updateEnts(dt);
     // تدريب: يعيد الصحة
     if (this.training && !this.noRevive) { this.f.forEach(f => { if (f.hp > 0 && f.hp < f.maxHp && this.now - f.hurtAt > 5) f.hp = Math.min(f.maxHp, f.hp + 150 * dt); if (f.state === 'ko' || f.hp <= 0 && f.state === 'down') { f.hp = f.maxHp; f.state = 'idle'; } }); }
@@ -1180,10 +1352,11 @@ class Match {
   }
   /* تعتيم الساحة وقت السوبر، وتقريب الشاشة والوميض لحظة الضربة */
   updatePower(dt) {
-    const on = this.f.some(f => f.state === 'attack' && f.action && f.action.name === 'super' && f.action.frame < 15) || this.proj.some(p => p.lv === 2) || this.ents.some(e => e.type !== 'show' || e.L.length > 6);
+    const on = this.f.some(f => f.state === 'attack' && f.action && f.action.name === 'super' && f.action.frame < 15) || this.proj.some(p => p.lv === 2) || this.ents.some(e => e.type === 'show' ? e.L.length > 6 : e.type !== 'zball' && e.st !== 'leave');
     const mid = !on && (this.f.some(f => f.state === 'attack' && f.action && f.action.kind === 'special' && f.action.frame < 15) || this.proj.length > 0 || this.ents.length > 0), to = on ? 1 : mid ? 0.62 : 0;
     this.dim += (to - this.dim) * Math.min(1, dt * (to > this.dim ? 14 : 5));
     if (this.hitstop > 0) this.f.forEach(f => { f.flash = Math.max(0, f.flash - dt); });        // الوميض الأبيض ما يطول مع التوقف
+    if (this.focus) { const q = this.focus, on = this.now < q.until; q.k += ((on ? 1 : 0) - q.k) * Math.min(1, dt * (on ? 5 : 8)); if (!on && q.k < 0.01) this.focus = null; }
     ['punch', 'glare'].forEach(k => { const p = this[k]; if (p && (p.t += dt) >= p.life) this[k] = null; });
   }
   updateFx(dt) {

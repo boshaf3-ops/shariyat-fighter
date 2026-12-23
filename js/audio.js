@@ -8,8 +8,9 @@
   const HITS = { swing: 0.35, whiff: 0.25, light: 0.6, heavy: 0.85, big: 1, block: 0.55, thud: 0.85, beam: 0.6, zap: 0.55, super: 0.9, jump: 0.3, land: 0.35,
     kame_charge: 0.6, kame_fire: 0.9, zap_fire: 0.7, boom: 1, boom_big: 1, flame: 0.8, iron_throw: 0.7, iron_hit: 0.9, iron_lift: 0.8, iron_slam: 1, glass_crack: 1, glass_break: 1, glass_chips: 0.85, robot: 0.45, khaldan_super: 1, evil_laugh: 1, jasim_scream: 1.15, jasim_shout: 0.95,
     sword_swing: 0.55, sword_hit: 0.9, sword_clash: 0.8, sword_draw: 0.6, sword_charge: 0.75, sword_big: 1, crescent: 0.9, bike_bell: 0.6, bike_dash: 0.85, bike_hit: 0.95, anchor_throw: 0.8, anchor_impact: 1, ship_horn: 0.9, ship_wake: 0.85,
-    bon_song: 0.95, bon_pop: 0.42, bon_full: 0.6, cart_in: 0.8, needle_up: 0.5, needle_shot: 0.75, pencil_shot: 0.6, planet_throw: 0.9, planet_boom: 0.95, fw_up: 0.3, fw_pop: 0.75 };
-  const ONE = { bon_song: 1 }, live = {};                                      // أصوات تنوقف بأمر (لحن الكوكب يوقف لحظة الانفجار)
+    bon_song: 0.95, bon_pop: 0.42, bon_full: 0.6, cart_in: 0.8, needle_up: 0.5, needle_shot: 0.75, pencil_shot: 0.6, planet_throw: 0.9, planet_boom: 0.95, fw_up: 0.3, fw_pop: 0.75,
+    ball_kick: 0.75, ball_up: 0.4, zap_kick: 0.8, shock: 0.45, crowd_rise: 0.6, glint: 0.35, siu_jump: 0.6, siu: 1, siu_land: 0.55, siu_roll: 0.45 };
+  const ONE = { bon_song: 1, crowd_rise: 1 }, live = {};                                      // أصوات تنوقف بأمر (لحن الكوكب يوقف لحظة الانفجار)
   // أصوات القوائم والإعلان؛ اللي مو مذكور هنا (كلام المعلّق) قوته 0.9
   const UI = { move: 0.25, select: 0.5, back: 0.45, pair: 0.3, noenergy: 0.6, vs: 0.9, ko: 1, win: 0.7, clash: 1 };
   // صوت اللاعب: كل لاعب له صوت واحد بالمرة، فالجديد يقطع القديم
@@ -35,7 +36,7 @@
     const list = (clips[n] || []).filter(Boolean); if (!list.length || muted) return;
     if (n === 'combo_v') { if (ctx.currentTime - lastCombo < 5) return; lastCombo = ctx.currentTime; }   // ما يكررها كل شوي
     const s = ctx.createBufferSource(), g = ctx.createGain(), hit = n in HITS, level = hit ? HITS[n] : n in UI ? UI[n] : 0.9;
-    s.buffer = list[Math.floor(Math.random() * list.length)]; if (hit && n !== 'evil_laugh' && n !== 'jasim_scream' && !ONE[n]) s.playbackRate.value = 0.94 + Math.random() * 0.12;   // تغيّر بسيط بالنبرة عشان ما تتكرر بنفس الشكل
+    s.buffer = list[Math.floor(Math.random() * list.length)]; if (hit && n !== 'evil_laugh' && n !== 'jasim_scream' && n !== 'siu' && !ONE[n]) s.playbackRate.value = 0.94 + Math.random() * 0.12;   // تغيّر بسيط بالنبرة عشان ما تتكرر بنفس الشكل
     g.gain.value = level; s.connect(g); g.connect(bus);
     if (opt && opt.charge) {   // شحن: النبرة والقوة تطلع لين لحظة الإطلاق
       const t = ctx.currentTime, d = opt.charge; s.loop = true;

@@ -87,6 +87,8 @@ P.powerFx = function (m, e, cam) {
     case 'fw': this.drawFw(X, Y, k, e); return true;
     case 'candy': { const w = e.w * 2.1 * (k > 0.75 ? (1 - k) / 0.25 : 1), y = Math.min(Y, C.FLOOR + 8); if (w < 1) return true; c.save(); c.translate(X, y); c.rotate(e.rot + e.spin * e.t); c.drawImage(candySpr(e.c), -w / 2, -w / 2, w, w); c.restore(); return true; }
     case 'shard': { const L = planetParts(); if (!L) return true; const q = L[e.n * 7 % L.length], z = q.b * e.w * 2 * (k > 0.6 ? (1 - k) / 0.4 : 1); c.save(); c.translate(X, Math.min(Y, C.FLOOR + 8)); c.rotate(e.rot + e.spin * e.t); c.imageSmoothingEnabled = true; c.drawImage(q.c, -z / 2, -z / 2, z, z); c.restore(); return true; }
+    case 'glint': { const r = 46 * sc * Math.sin(Math.min(1, k * 1.15) * 3.14), q = 0.4 + k * 0.8; if (r < 1) return true; this.gl(X, Y, r * 3, r * 3, '#ffffff', 0.55); c.save(); c.translate(X, Y); c.rotate(q); c.fillStyle = '#ffffff'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * 0.7854, d = i % 2 ? r * 0.13 : r; c.lineTo(Math.cos(a) * d, Math.sin(a) * d); } c.closePath(); c.fill(); c.restore(); return true; }
+    case 'siu': this.drawSiu(X, Y, k, e, th); return true;
     case 'rocket': { const col = FWC[e.c], y1 = C.FLOOR - e.y0, L = Math.min(150, y1 - Y); c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(0, Y, 0, Y + L + 1), [r, q, b] = hex(col[0]); g.addColorStop(0, `rgba(${r},${q},${b},1)`); g.addColorStop(1, `rgba(${r},${q},${b},0)`); c.fillStyle = g; c.fillRect(X - 4, Y, 8, L); c.fillStyle = '#ffffff'; c.fillRect(X - 3, Y - 6, 6, 16); c.restore(); this.gl(X, Y, 80, 80, col[0], 0.9); return true; }
     case 'rays': {
       const R = rng(e.seed * 131 + 5), g = c.createRadialGradient(X, Y, 0, X, Y, 430 * sc), [r1, g1, b1] = hex(th.l), ez = 1 - Math.pow(1 - k, 3);
@@ -129,6 +131,30 @@ P.drawPow = function (X, Y, k, sc, th, e) {
   if (k < 0.18) this.gl(X, Y, 230 * sc, 230 * sc, '#ffffff', 0.9 * (1 - k / 0.18));
 };
 
+/* ---------- إبراهيم الشرقي: الكرة الكهربائية، التكهرب، وصيحة «سي» ---------- */
+P.drawCharge = function (X, Y, k, th) {                 // كهرباء تتجمع على الكرة وهي طالعة
+  const c = this.ctx, R = rng(Math.floor(this.t * 26) * 53 + 7); this.gl(X, Y, 90 + 130 * k, 90 + 130 * k, th.c, 0.35 + 0.55 * k); c.save(); c.lineJoin = 'miter';
+  for (let i = 0; i < Math.ceil(k * 5); i++) this.bolt2(zig(X, Y, R() * 6.283, 26 + R() * 40 * k, R), th, 2.6 * k + 1); c.restore();
+};
+P.drawZball = function (e, cam, th, q) {
+  const c = this.ctx, X = e.x - cam, Y = C.FLOOR - e.y, X0 = e.x0 - cam, Y0 = C.FLOOR - e.y0, R = rng(Math.floor(this.t * 26) * 71 + e.seed), fly = e.st === 'fly', a = fly ? 1 : Math.max(0, 1 - e.t / 0.42), L = Math.hypot(X - X0, Y - Y0), an = Math.atan2(Y - Y0, X - X0);
+  if (a > 0.02 && L > 20) {                              // الشعاع الكهربائي من مكان الضربة لين الكرة
+    c.save(); c.globalCompositeOperation = 'lighter'; c.translate(X0, Y0); c.rotate(an); const g = c.createLinearGradient(0, 0, L, 0), [r1, g1, b1] = hex(th.c); g.addColorStop(0, `rgba(${r1},${g1},${b1},0)`); g.addColorStop(1, `rgba(${r1},${g1},${b1},${0.6 * a})`); c.fillStyle = g; c.beginPath(); c.moveTo(0, -5); c.lineTo(L, -30); c.lineTo(L, 30); c.lineTo(0, 5); c.closePath(); c.fill(); c.restore();
+    c.save(); c.lineJoin = 'miter'; for (let i = 0; i < 3; i++) this.bolt2(zig(X0, Y0, an, L, R), th, (i ? 3 : 7) * (0.35 + 0.65 * a)); c.restore();
+  }
+  this.gl(X, Y, 250, 250, th.c, 0.9); this.gl(X, Y, 130, 130, '#ffffff', 0.7); this.drawBall(q, X, Y, e.rot, 0);
+  c.save(); c.lineJoin = 'miter'; for (let i = 0; i < 6; i++) this.bolt2(zig(X, Y, i * 1.047 + R(), 36 + R() * (fly ? 44 : 100), R), th, 3.2); c.globalAlpha = 0.9; c.strokeStyle = th.l; c.lineWidth = 4; c.beginPath(); c.arc(X, Y, q.d * 0.66 + R() * 5, 0, 6.3); c.stroke(); c.restore();
+};
+P.drawShock = function (X, Y, f) {                        // الخصم متكهرب: صواعق تلف جسمه
+  const c = this.ctx, th = SH.themeOf('34'), R = rng(Math.floor(this.t * 28) * 91 + 5), low = f.state === 'fall' || f.state === 'down', h = low ? 110 : 270; this.gl(X, Y - h / 2, 330, h * 1.5, th.c, 0.55); c.save(); c.lineJoin = 'miter';
+  for (let i = 0; i < 7; i++) this.bolt2(zig(X + (R() - 0.5) * 90, Y - h * (0.05 + 0.9 * R()), R() * 6.283, 50 + R() * 80, R), th, 2 + R() * 2.6); c.restore();
+};
+P.drawSiu = function (X, Y, k, e, th) {                   // الصيحة مكتوبة: تنفجر كبيرة، تهتز، وتختفي
+  const c = this.ctx, p = Math.min(1, e.t / 0.16), s = (0.3 + 0.95 * p - 0.25 * Math.max(0, p - 0.7) / 0.3 * 0.8) * (1 + 0.05 * k), jig = (1 - k) * 5, W2 = 420; X = clamp(X, W2, C.W - W2);
+  c.save(); c.globalAlpha = k > 0.78 ? (1 - k) / 0.22 : 1; c.translate(X + Math.sin(this.t * 71) * jig, Y + Math.cos(this.t * 83) * jig); c.rotate(-0.05); c.scale(s, s); c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.lineJoin = 'round'; c.font = '900 128px Cairo, sans-serif';
+  const T = 'سـيـيـيـي!'; c.lineWidth = 30; c.strokeStyle = '#1b1140'; c.strokeText(T, 0, 8); c.lineWidth = 14; c.strokeStyle = '#c2410c'; c.strokeText(T, 0, 2); const g = c.createLinearGradient(0, -60, 0, 60); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.5, '#ffd83a'); g.addColorStop(1, '#ff9d1c'); c.fillStyle = g; c.fillText(T, 0, 0); c.restore();
+};
+
 /* تعتيم الساحة خلف المقاتلين وقت السوبر: الضربة تبرز */
 P.drawDim = function (m, cam) {
   const c = this.ctx; c.save(); c.fillStyle = 'rgba(4,5,18,' + 0.56 * m.dim + ')'; c.fillRect(-40, -40, C.W + 80, C.H + 80); c.restore();
@@ -142,7 +168,7 @@ P.drawAura = function (m, f, p, X, Y) {
   const pu = 0.85 + 0.15 * Math.sin(this.t * 26), y = Y + p.dy, b = BB[p.key] && BB[p.key].bb[p.fr - 1], cy = y - (b ? -(b[1] + b[3]) / 2 * S : 130), cx = X + f.face * (b ? (b[0] + b[2]) / 2 * S : 0);
   this.gl(cx, cy, (sup ? 520 : 340) * pu, (sup ? 560 : 400) * pu, th.c, (sup ? 0.7 : 0.45) * k);
   const R = rng(Math.floor(this.t * 20) * 13 + f.slot * 5 + 1);
-  if (th.k === 'fire' || th.k === 'dark') { const n = sup ? 9 : 7, w = sup ? 118 : 104; for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1; this.flame(X + u * w, y + 6, (sup ? 235 : 165) * (1.05 - Math.abs(u) * 0.5) * k * (0.9 + 0.2 * Math.sin(this.t * 17 + i * 2.4)), th, i * 0.31, 0.9); } }
+  if (a.air) { /* طاير: ما فيه لهب تحت رجله */ } else if (th.k === 'fire' || th.k === 'dark') { const n = sup ? 9 : 7, w = sup ? 118 : 104; for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1; this.flame(X + u * w, y + 6, (sup ? 235 : 165) * (1.05 - Math.abs(u) * 0.5) * k * (0.9 + 0.2 * Math.sin(this.t * 17 + i * 2.4)), th, i * 0.31, 0.9); } }
   else if (th.k === 'ray') { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < (sup ? 9 : 5); i++) { const u = (i / (sup ? 8 : 4) * 2 - 1), h = (sup ? 340 : 260) * (1 - Math.abs(u) * 0.45) * (0.8 + 0.3 * Math.sin(this.t * 11 + i * 1.9)); this.gl(X + u * (sup ? 118 : 100), y - h * 0.4, sup ? 42 : 34, h * 1.35, i % 2 ? th.l : th.c, 0.62 * k); } c.restore(); }
   else if (th.k === 'wave') { c.save(); for (let i = 0; i < 3; i++) { const q = (this.t * 1.7 + i / 3) % 1; c.globalAlpha = (1 - q) * 0.7 * k; c.strokeStyle = i % 2 ? th.l : th.c; c.lineWidth = 7 * (1 - q) + 1; c.beginPath(); c.ellipse(X, y - 130, 60 + q * (sup ? 170 : 90), 120 + q * (sup ? 110 : 60), 0, 0, 6.3); c.stroke(); } c.restore(); }
   if (th.k === 'zap' || (th.k === 'dark' && sup)) { c.save(); c.lineJoin = 'miter'; for (let i = 0; i < (sup ? 6 : 3); i++) { const s = R() < 0.5 ? -1 : 1; this.bolt2(zig(X + s * (34 + R() * 30), y - 20 - R() * 220, s > 0 ? -1.2 + R() * 1.4 : 4.3 - R() * 1.4, (sup ? 100 : 60) * (0.6 + R() * 0.7) * k, R), th, sup ? 4.5 : 3); } c.restore(); }
@@ -151,7 +177,7 @@ P.drawAura = function (m, f, p, X, Y) {
   const hd = meta.hd || 1, sw = meta.cw * hd, sh = meta.ch * hd, i = p.fr - 1; if (mk.width !== sw || mk.height !== sh) { mk.width = sw; mk.height = sh; }
   mx.globalCompositeOperation = 'source-over'; mx.clearRect(0, 0, sw, sh); mx.drawImage(im, (i % 4) * sw, Math.floor(i / 4) * sh, sw, sh, 0, 0, sw, sh); mx.globalCompositeOperation = 'source-in';
   const ring = (col, r, al) => { mx.fillStyle = col; mx.fillRect(0, 0, sw, sh); c.globalAlpha = al * k; for (let q = 0; q < 8; q++) c.drawImage(mk, 0, 0, sw, sh, -meta.px + Math.cos(q * 0.7854) * r, -meta.py + Math.sin(q * 0.7854) * r, meta.cw, meta.ch); };
-  c.save(); c.translate(X + p.dx, y); if (p.rot) c.rotate(p.rot * f.face); c.scale(f.face * S, S); c.imageSmoothingEnabled = false;
+  c.save(); c.translate(X + p.dx, y); if (p.rot) c.rotate(p.rot * p.face); c.scale(p.face * S, S); c.imageSmoothingEnabled = false;
   ring(th.c, (sup ? 5.4 : 3.6) * pu, sup ? 0.34 : 0.26); ring(th.l, sup ? 2.4 : 1.7, 0.85); c.restore();
 };
 
@@ -407,7 +433,7 @@ P.drawFw = function (X, Y, k, e) {
 /* ---------- لقطة الوجه قبل السوبر ----------
    (مكان منتصف الرأس، أعلاه، وأسفل الذقن أو اللحية) في صورة img/portrait/<id>_vs.webp بعرض 640 */
 const HEAD = { '01': [98, 10, 72], '02': [100, 10, 80], '03': [96, 10, 68], '04': [96, 10, 88], '05': [100, 10, 68], '06': [98, 10, 80], '07': [97, 10, 72], '08': [99, 10, 68], '09': [100, 9, 68], '10': [98, 10, 64], '11': [101, 10, 68], '12': [100, 10, 66], '13': [93, 10, 76], '14': [97, 10, 90], '15': [100, 10, 64], '16': [103, 10, 58],
-  '17': [99, 4, 72], '18': [105, 5, 75], '19': [99, 14, 110], '20': [99, 14, 108], '21': [100, 14, 108], '22': [98, 14, 108], '23': [100, 14, 118], '24': [96, 14, 122], '25': [99, 12, 82], '26': [99, 12, 82], '27': [99, 12, 82], '28': [100, 12, 82], '29': [100, 12, 84], '30': [96, 14, 90], '31': [100, 12, 108], '32': [96, 11, 108], '33': [91, 13, 108] };
+  '17': [99, 4, 72], '18': [105, 5, 75], '19': [99, 14, 110], '20': [99, 14, 108], '21': [100, 14, 108], '22': [98, 14, 108], '23': [100, 14, 118], '24': [96, 14, 122], '25': [99, 12, 82], '26': [99, 12, 82], '27': [99, 12, 82], '28': [100, 12, 82], '29': [100, 12, 84], '30': [96, 14, 90], '31': [100, 12, 108], '32': [96, 11, 108], '33': [91, 13, 108], '34': [98, 12, 92] };
 /* الوجه مع حدوده البيضا وظله، والكتابة: ينرسمون مرة وحدة ويتخزنون (رسمهم كل لحظة ثقيل على الجوال) */
 const busts = {}, texts = {}, BPAD = 60, TW = 760, TH2 = 460;
 function silOf(col, im) { const c = mkCv(im.naturalWidth, im.naturalHeight), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }

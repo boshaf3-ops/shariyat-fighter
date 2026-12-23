@@ -28,7 +28,7 @@ class Renderer {
 
   /* تحديد الرسمة لكل حالة (فريم 1-16) */
   pose(m, f) {
-    const id = f.id; let key = id + '_idle', fr = 1, dx = 0, dy = 0, rot = 0, alpha = 1, sc = 1;
+    const id = f.id; let key = id + '_idle', fr = 1, dx = 0, dy = 0, rot = 0, alpha = 1, sc = 1, face = f.face;
     const a = f.action;
     switch (f.state) {
       case 'idle': fr = Math.floor(f.animT * 12) % 16 + 1; break;
@@ -41,7 +41,9 @@ class Renderer {
         if (f.airAtk) { const b = BB[key] && BB[key].bb[fr - 1], lift = b ? Math.max(0, -b[3]) : 0; key = id + (f.airAtk.kind === 'kick' ? '_kick' : '_punch'); fr = f.airAtk.frame; dy = -lift * S; }
         break;
       case 'land': if (BB[id + '_land']) { key = id + '_land'; fr = 8; } else { key = id + '_jump'; fr = 16; } break;
-      case 'attack': key = a.key; fr = a.frame; if (a.lift) dy = -a.lift; break;
+      case 'attack': key = a.pk || a.key; fr = a.pf || a.frame; if (a.lift) dy = -a.lift; if (a.flip) face = -f.face;
+        if (a.rot) { rot = a.rot; const q = rot * face, px = face * a.pv[0] * S, py = -a.pv[1] * S; dx = px - (Math.cos(q) * px - Math.sin(q) * py); dy += py - (Math.sin(q) * px + Math.cos(q) * py); }      // يلف حول وسط جسمه
+        break;
       case 'hit': if (BB[id + '_hit']) { key = id + '_hit'; fr = clamp(3 + Math.floor(f.t * 18), 3, 8); dx = -f.face * 4 + Math.sin(f.hurtT * 70) * 3; break; }
         fr = 2; rot = -0.12 + Math.sin(f.hurtT * 50) * 0.03; dx = -f.face * 8 + Math.sin(f.hurtT * 70) * 4; break;
       case 'fall': key = id + '_defeat'; fr = 1 + Math.min(8, Math.floor(f.t / 0.5 * 9)); break;
@@ -51,7 +53,7 @@ class Renderer {
       case 'win': key = id + '_victory'; { const n = Math.floor(f.t * 12); fr = n < 16 ? n + 1 : 9 + (n - 16) % 8; } break;
       case 'held': return null;
     }
-    return { key, fr, dx, dy, rot, alpha, sc };
+    return { key, fr, dx, dy, rot, alpha, sc, face };
   }
 
   /* يرسم خلية من شبكة 4×4 (النقطة المرجعية على الأرض عند قدمي الشخصية) */
@@ -203,6 +205,7 @@ class Renderer {
     ctx.save(); ctx.translate(sh[0], sh[1]);
     // الهزة: تكبير بسيط يغطي أطراف الشاشة. وتقريب سريع على مكان الضربة
     if (m.shake > 0) { const z = 1 + m.shake * 0.0022; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
+    if (m.focus) { const q = m.focus, z = 1 + (q.z - 1) * q.k, px = clamp(q.x - cam, 200, W - 200), py = C.FLOOR - q.y; ctx.translate(px, py); ctx.scale(z, z); ctx.translate(-px, -py); }
     if (m.punch) { const q = m.punch, z = 1 + q.a * Math.pow(1 - q.t / q.life, 2), px = clamp(q.x - cam, 200, W - 200), py = C.FLOOR - q.y; ctx.translate(px, py); ctx.scale(z, z); ctx.translate(-px, -py); }
     // الخلفية
     const bg = SH.stageImg(m.stage);
@@ -213,12 +216,14 @@ class Renderer {
     const fdy = (SH.STAGE_DY && SH.STAGE_DY[m.stage]) || 0; ctx.save(); if (fdy) ctx.translate(0, fdy);
     // ظلال
     m.f.forEach(f => { if (f.state === 'held') return; const X = f.x - cam, k = 1 - Math.min(1, f.y / 300) * 0.6; ctx.fillStyle = 'rgba(0,0,0,' + 0.32 * k + ')'; ctx.beginPath(); ctx.ellipse(X, C.FLOOR + 4, 70 * k, 14 * k, 0, 0, 6.3); ctx.fill(); });
+    m.f.forEach(f => { const b = f.ball; if (!b || b.off || f.state === 'held') return; const r = SH.SPEC[f.id].ball.d / 2, k = 1 - Math.min(1, (b.y - r) / 260) * 0.65; ctx.fillStyle = 'rgba(0,0,0,' + 0.34 * k + ')'; ctx.beginPath(); ctx.ellipse(b.x - cam, C.FLOOR + 5, r * 1.02 * k, 7 * k, 0, 0, 6.3); ctx.fill(); });
     if (!o.noBk) m.fx.forEach(e => { if (e.bk) this.drawFx(m, e, cam); });          // موجات الأرض والشقوق تحت المقاتلين
     // الهياكل والذئاب
     m.ents.forEach(e => this.drawEnt(m, e, cam));
     // الخطوط الخلفية للمقاتلين: اللي يهاجم يترسم فوق
     const order = m.f.slice().sort((a, b) => (a.state === 'attack' ? 1 : 0) - (b.state === 'attack' ? 1 : 0) || a.slot - b.slot);
     order.forEach(f => this.drawFighter(m, f, cam));
+    m.ents.forEach(e => { if (e.type === 'zball') this.drawZball(e, cam, SH.themeOf(m.f[e.owner].id), SH.SPEC[m.f[e.owner].id].ball); });
     m.ents.forEach(e => { if (e.type === 'planet') this.drawPlanetFly(e, e.x - cam, C.FLOOR - e.y, SH.themeOf(m.f[e.owner].id, true)); });          // الكوكب فوق المقاتلين
     // المقذوفات
     m.proj.forEach(p => {
@@ -323,7 +328,8 @@ class Renderer {
 
   drawEnt(m, e, cam) {
     const X = e.x - cam, Yb = C.FLOOR - (e.y || 0);
-    if (e.type === 'planet' || e.type === 'show') return;
+    if (e.type === 'planet' || e.type === 'show' || e.type === 'zball' || e.type === 'siuwave') return;
+    if (e.type === 'guest') { const ctx = this.ctx, k = 1 - Math.min(1, e.y / 300) * 0.6; ctx.fillStyle = 'rgba(0,0,0,' + 0.32 * k + ')'; ctx.beginPath(); ctx.ellipse(X, C.FLOOR + 4, 70 * k, 14 * k, 0, 0, 6.3); ctx.fill(); if (e.fr < 3) for (let i = 1; i <= 2; i++) this.cell(e.key, e.fr, X - e.dir * i * 24, C.FLOOR - e.y, e.dir, { alpha: 0.2 / i }); this.cell(e.key, e.fr, X, C.FLOOR - e.y, e.dir, {}); return; }
     if (e.type === 'summon') return this.drawSummon(e, cam);
     if (e.type === 'pillar') return this.drawPillar(e, X, SH.themeOf(m.f[e.owner].id), SH.themeOf(m.f[e.owner].id, true));
     if (e.type === 'meteor') {
@@ -369,7 +375,7 @@ class Renderer {
       }
     }
     let tint = null;
-    if (f.flash > 0) tint = 'rgba(255,255,255,0.75)'; else if (f.hot > 0) tint = 'rgba(255,60,40,' + (0.22 + Math.sin(this.t * 14) * 0.1) + ')'; else if (f.burn > 0) tint = 'rgba(255,140,30,' + (0.25 + Math.sin(this.t * 20) * 0.1) + ')';
+    if (f.zap > 0) { tint = Math.floor(this.t * 26) % 2 ? 'rgba(8,18,64,0.78)' : 'rgba(176,236,255,0.72)'; p.dx += Math.sin(this.t * 95) * 4; } else if (f.flash > 0) tint = 'rgba(255,255,255,0.75)'; else if (f.hot > 0) tint = 'rgba(255,60,40,' + (0.22 + Math.sin(this.t * 14) * 0.1) + ')'; else if (f.burn > 0) tint = 'rgba(255,140,30,' + (0.25 + Math.sin(this.t * 20) * 0.1) + ')';
     const spec = a && a.spec, vehicle = spec && spec.special === 'vehicle';
     const hidePlayer = vehicle && a.frame >= spec.hide[0] && a.frame <= spec.hide[1];
     // طبقة المركبة تحت اللاعب
@@ -382,7 +388,7 @@ class Renderer {
       if (digi) this.limbFx(f, digi, X, Y + p.dy, false);
       if (a && f.state === 'attack' && a.rings) this.drawRings(X, Y + p.dy, a.rings, SH.themeOf(f.id), SH.themeOf(f.id, true), false);
       if (a && f.state === 'attack' && a.planet) this.drawPlanetForm(a.planet, a.planet.x - cam, C.FLOOR - a.planet.y, SH.themeOf(f.id, true));          // ورا الكفين كأنه شايله
-      this.cell(p.key, p.fr, X, Y, f.face, { dx: p.dx, dy: p.dy, rot: p.rot, tint, alpha });
+      this.cell(p.key, p.fr, X, Y, p.face, { dx: p.dx, dy: p.dy, rot: p.rot, tint, alpha });
       if (a && f.state === 'attack' && a.rings) this.drawRings(X, Y + p.dy, a.rings, SH.themeOf(f.id), SH.themeOf(f.id, true), true);
       if (digi) this.limbFx(f, digi, X, Y + p.dy, true);
       if (a && f.state === 'attack' && a.cart) this.drawCart(a.cart, a.cart.x - cam, SH.themeOf(f.id));
@@ -392,12 +398,22 @@ class Renderer {
     if (a && f.state === 'attack' && a.kind === 'special' && (spec.layer ? (a.frame >= spec.layer[0] && a.frame <= spec.layer[1]) : (spec.hits || spec.special === 'grab' || spec.special === 'bite'))) {
       this.cell(a.key + '_fx', a.frame, X, Y, f.face, {});
     }
+    if (f.zap > 0) this.drawShock(X + p.dx, Y + p.dy, f);
+    if (f.ball && f.ball.el > 0 && !f.ball.off) this.drawCharge(f.ball.x - cam, C.FLOOR - f.ball.y, f.ball.el, SH.themeOf(f.id));
+    if (f.ball && !f.ball.off) this.drawBall(SH.SPEC[f.id].ball, f.ball.x - cam, C.FLOOR - f.ball.y, f.ball.rot, f.ball.sq);
     if (a && f.state === 'attack' && a.bolt) this.drawBolt(a.bolt, cam);
     if (a && f.state === 'attack' && a.gate) this.drawGate(a.gate, cam, SH.themeOf(f.id), SH.themeOf(f.id, true));
     if (a && f.state === 'attack' && a.charge) this.drawVortex(a.charge.x - cam, C.FLOOR - a.charge.y, 62, SH.themeOf(f.id, true), -1);
     // هالة الحماية
     if (f.guard && !f.low && f.state !== 'attack') { ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(this.t * 10) * 0.1; ctx.strokeStyle = '#9bd8ff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(X + f.face * 22, Y - 140, 120, -1.1 + (f.face < 0 ? Math.PI : 0), 1.1 + (f.face < 0 ? Math.PI : 0)); ctx.stroke(); ctx.restore(); }
     if (f.state === 'ko' && f.hp <= 0 && m.phase === 'roundover') { }
+  }
+
+  /* الكرة المرافقة: تدور وتنضغط شوي لحظة ما تلمس الأرض */
+  drawBall(q, X, Y, rot, sq) {
+    const ctx = this.ctx, im = img(q.src); if (!im.complete || !im.naturalWidth) return;
+    const D = q.d * im.naturalWidth / 106, k = sq || 0;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.translate(X, Y + k * q.d * 0.09); ctx.scale(1 + 0.13 * k, 1 - 0.18 * k); ctx.rotate(rot); ctx.drawImage(im, -D / 2, -D / 2, D, D); ctx.restore();
   }
 
   /* صاعقة كهربائية متعرجة تتغير كل لحظة، طولها حسب بُعد الخصم */

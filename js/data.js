@@ -51,7 +51,8 @@ window.SH = window.SH || {};
     mk('30', 'مروان', 'Marwan', '#e06a6a', 'ammar', 0.88),
     mk('31', 'خالد السيد', 'Khalid Al-Sayed', '#4fb7ff', 'gale', 0.78),
     mk('32', 'بوشافع', 'Bu Shafi', '#7a6bff', 'ammar', 0.78),
-    mk('33', 'القوتي', 'Al-Qouti', '#ff5fb0', 'osama', 0.9)
+    mk('33', 'القوتي', 'Al-Qouti', '#ff5fb0', 'osama', 0.9),
+    mk('34', 'إبراهيم الشرقي', 'Ibrahim Al-Sharqi', '#6fb4ff', 'flash', 1.06)
   ];
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
   SH.STAGE_DY = { pillar_hall: 26 };     // نزول المقاتلين (بكسل) على أرضية الساحة
@@ -230,6 +231,13 @@ window.SH = window.SH || {};
     // يرفع يده ويتجمع كوكب الحلاوة قطعة قطعة (form)، يرميه على الخصم، يلف عليه وينفجر، وبعده ألعاب نارية
     super: { name: 'كوكب بون بون', special: 'planet', dmg: [8, 8, 20], form: [3, 8], toss: 10, song: 'bon_song', speed: 1150, r: 122, inv: [2, 12], ai: 900, slow: { 2: 1.4, 3: 3, 4: 6, 5: 7, 6: 7, 7: 7, 8: 8, 9: 3.4, 10: 1.6, 11: 1.8, 12: 1.6 }, art: ['img/fx/33_planet.png'] }
   };
+  SP['34'] = {
+    ball: { src: 'img/fx/34_ball.png', d: 50, x: 110 },     // الكرة تنطط يمه طول الوقت (d: قطرها، x: بُعدها عن قدمه)
+    // يرفع الكرة برجله، ينط وظهره للخصم ويضربها دبل كيك مقلوب من فوق راسه، وتنزل على الخصم شعاع كهربائي ويتكهرب (at بالثواني: رفع الكرة، الإقلاع، الضربة، النزول، النهاية)
+    combo: { name: 'الدبل كيك البرقي', special: 'bicycle', dmg: [7, 3, 3, 6], at: [0.24, 0.42, 0.82, 1.34, 1.58], lift: 205, speed: 2300, ai: 820 },
+    // يشوت الكرة لفوق، يجيه رونالدو من وراه، يبتسمون لبعض، ينطون مع بعض وينزلون بصيحة «سي»، والزلزال يمشي لين الخصم (gap: المسافة بينهم)
+    super: { name: 'زلزال الاحتفال', special: 'siu', dmg: [9, 9, 18], lift: 185, gap: 212, speed: 1150, guest: '34_guest', ai: 1000 }
+  };
   /* كومبو رشيد الإضافي: ✕ ثم □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه */
   SP['11'].combo2 = { name: 'فزعنا النائم', sheet: 'hug', special: 'hug', bites: [6, 7, 8], biteDmg: 4, dmg: 14, slow: { 5: 1.5, 6: 2, 7: 2, 8: 2, 9: 1.3, 12: 1.4 } };
   SH.SPEC = SP;
@@ -254,7 +262,7 @@ window.SH = window.SH || {};
     '27': [['zap', '#8fa8ff'], ['zap', '#6f8cff']],   '28': [['fire', '#c98a4a'], ['dark', '#8a3cff']],
     '29': [['ray', '#ffe3a1'], ['fire', '#ffcf5a']],  '30': [['fire', '#ffb02e'], ['zap', '#ff3b3b']],
     '31': [['zap', '#4fb7ff'], ['fire', '#ff8a2e']],  '32': [['zap', '#3f8cff'], ['zap', '#9a55ff']],
-    '33': [['ray', '#3fd0ee'], ['ray', '#ff4fae']]
+    '33': [['ray', '#3fd0ee'], ['ray', '#ff4fae']],   '34': [['zap', '#58c8ff'], ['fire', '#ffc52e']]
   };
   const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('');
   const themes = {};
