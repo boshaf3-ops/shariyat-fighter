@@ -82,6 +82,7 @@ P.powerFx = function (m, e, cam) {
       [[13, th.c], [5, '#ffffff']].forEach(([w, col]) => { c.strokeStyle = col; c.lineWidth = w * (1 - k * 0.6); c.beginPath(); c.ellipse(0, 0, r * 0.5, r, 0, 0, 6.3); c.stroke(); }); c.restore(); return true;
     }
     case 'pow': this.drawPow(X, Y, k, sc, th, e); return true;
+    case 'digi': this.drawDigi(X, Y, k, sc, th, e); return true;
     case 'rays': {
       const R = rng(e.seed * 131 + 5), g = c.createRadialGradient(X, Y, 0, X, Y, 430 * sc), [r1, g1, b1] = hex(th.l), ez = 1 - Math.pow(1 - k, 3);
       g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - k)})`); g.addColorStop(0.35, `rgba(${r1},${g1},${b1},${0.6 * (1 - k)})`); g.addColorStop(1, `rgba(${r1},${g1},${b1},0)`);
@@ -196,10 +197,124 @@ P.drawTorrent = function (p, X, Y) {
   this.gl(X + p.face * 40, Y, 150, 110, '#ffffff', 0.85);
 };
 
+/* ---------- تقنية بوشافع: دوائر إلكترونية، بوابة ونبضة، حلقتين، وأعمدة طاقة ---------- */
+const easeB = t => { const q = clamp(t, 0, 1) - 1; return 1 + 2.6 * q * q * q + 1.6 * q * q; };
+/* حلقة مقطّعة تلف: rx/ry نص القطر، n عدد القطع، half: ‎1‎ النص القدامي، ‎-1‎ الخلفي، 0 كاملة */
+function segRing(c, rx, ry, n, rot, w, th, half) {
+  for (let i = 0; i < n; i++) {
+    const a = rot + i / n * 6.283, b = a + 6.283 / n * 0.78, mid = (a + b) / 2; if (half && Math.sin(mid) > 0 !== half > 0) continue;
+    [[w * 1.9, '#0b0a2e'], [w * 1.25, th.c], [w * 0.42, th.l]].forEach(([lw, col]) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, a, b); c.stroke(); });
+    if (i % 2 === 0) { const s = w * 1.25; c.fillStyle = '#ffffff'; c.fillRect(Math.cos(mid) * rx - s / 2, Math.sin(mid) * ry - s / 2, s, s); }
+  }
+}
+/* مسار دائرة إلكترونية: خط مستقيم، انكسار 45 درجة، وعقدة مربعة بآخره */
+function trace(c, a, r0, r1, bend, w, th, al) {
+  const m = r0 + (r1 - r0) * 0.52, x1 = Math.cos(a) * m, y1 = Math.sin(a) * m, L = (r1 - r0) * 0.55, x2 = x1 + Math.cos(a + bend) * L, y2 = y1 + Math.sin(a + bend) * L;
+  [[w * 2.3, '#0b0a2e', 0.6], [w * 1.25, th.c, 1], [w * 0.5, '#ffffff', 1]].forEach(([lw, col, q]) => { c.globalAlpha = al * q; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.stroke(); });
+  c.globalAlpha = al; const s = w * 2.4; c.fillStyle = th.c; c.fillRect(x2 - s / 2 - 2, y2 - s / 2 - 2, s + 4, s + 4); c.fillStyle = '#ffffff'; c.fillRect(x2 - s / 2 + 1, y2 - s / 2 + 1, s - 2, s - 2);
+}
+P.drawDigi = function (X, Y, k, sc, th, e) {
+  const c = this.ctx, R = rng(e.seed * 131 + 7), ez = 1 - Math.pow(1 - k, 3), al = 1 - k * k * k, off = R() * 6.283;
+  if (e.lv !== 2) this.gl(X, Y, 300 * sc, 300 * sc, th.c, 0.95 * (1 - k));       // ضربات الكومبو والسوبر عندها وهج الانفجار أصلاً
+  c.save(); c.translate(X, Y); c.lineJoin = 'miter'; c.lineCap = 'square';
+  for (let i = 0; i < 8; i++) trace(c, off + i / 8 * 6.283 + (R() - 0.5) * 0.3, (12 + ez * 46) * sc, (40 + (70 + R() * 74) * ez) * sc, R() < 0.5 ? 0.785 : -0.785, 3.7 * sc * (1 - k * 0.5), th, al);
+  c.globalAlpha = al * (1 - k) * 0.9; const r = (24 + ez * 66) * sc;       // إطار مربع يلف ويكبر
+  c.globalAlpha = al; [[7, '#0b0a2e'], [4, th.c], [1.6, '#ffffff']].forEach(([w, col]) => { c.globalAlpha = al * (1 - k); c.strokeStyle = col; c.lineWidth = w * (1 - k * 0.6); c.save(); c.rotate(off + k * 1.3); c.strokeRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4); c.restore(); });
+  for (let i = 0; i < 12; i++) { const a = R() * 6.283, d = (30 + R() * 130) * ez * sc, s = (5 + R() * 8) * sc * (1 - k * 0.6); c.fillStyle = i % 3 ? th.l : '#ffffff'; c.fillRect(Math.cos(a) * d - s / 2, Math.sin(a) * d - s / 2, s, s); }
+  c.restore(); if (k < 0.25 && e.lv !== 2) this.gl(X, Y, 200 * sc, 200 * sc, '#ffffff', 0.95 * (1 - k / 0.25));
+};
+/* طرف الضربة العادية: مكان القبضة أو القدم في الخلية، والفريمات اللي تكون فيها ممدودة */
+const TIPS = { punch: [114, -136, 6], low_punch: [106, -84, 8], kick: [130, -134, 8] };
+P.limbTip = function (f, a) {
+  let s, fr; if (f.state === 'attack' && a && a.kind === 'basic') { s = a.r.sheet; fr = a.frame; } else if (f.state === 'jump' && f.airAtk) { s = f.airAtk.kind === 'kick' ? 'kick' : 'punch'; fr = f.airAtk.frame; } else return null;
+  const q = TIPS[s]; if (!q || fr < q[2] || fr > 11) return null; return { x: q[0] * S, y: q[1] * S, s, k: clamp((fr - q[2]) / (12 - q[2]), 0, 1) };
+};
+P.limbFx = function (f, q, X, Y, front) {
+  const c = this.ctx, th = SH.themeOf(f.id), tv = SH.themeOf(f.id, true), al = 1 - q.k * 0.85, x = X + f.face * q.x, y = Y + q.y;
+  if (front) { this.gl(x, y, 150, 150, th.c, 0.95 * al); this.gl(x, y, 66, 66, '#ffffff', 0.9 * al); c.save(); c.translate(x, y); c.scale(f.face, 1); c.lineCap = 'square'; for (let i = -1; i <= 1; i++) trace(c, i * 0.6, 14, 62 + q.k * 40, i <= 0 ? -0.785 : 0.785, 3.4 * al + 0.6, i ? tv : th, al); c.restore(); return; }
+  c.save(); c.translate(X, Y); c.scale(f.face, 1); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  if (q.s === 'kick') {                                    // قوس من الأرض لين القدم
+    const cx = 24 * S, cy = -92 * S, r = Math.hypot(q.x - cx, q.y - cy), a1 = Math.atan2(q.y - cy, q.x - cx), a0 = a1 + 1.75 * (1 - q.k * 0.75);
+    [[54, tv.c, 0.4], [32, th.c, 0.65], [12, '#ffffff', 0.85]].forEach(([w, col, o]) => { for (let i = 0; i < 9; i++) { const u = i / 9, v = (i + 1.15) / 9; c.globalAlpha = o * al * (1 - u); c.strokeStyle = col; c.lineWidth = w * (1 - u * 0.75); c.beginPath(); c.arc(cx, cy, r, a1 + (a0 - a1) * u, a1 + (a0 - a1) * v); c.stroke(); } });
+  } else {                                                 // خطوط سرعة ورا القبضة
+    const L = 210 * (1 - q.k * 0.6); [[-17, 7, tv.c], [0, 15, th.c], [17, 7, tv.c], [0, 5, '#ffffff'], [-34, 4, th.l], [33, 4, th.l]].forEach(([dy, w, col], i) => { const len = L * (1 - Math.abs(dy) / 90), g = c.createLinearGradient(q.x, 0, q.x - len, 0), [r, gr, b] = hex(col); g.addColorStop(0, `rgba(${r},${gr},${b},${al})`); g.addColorStop(1, `rgba(${r},${gr},${b},0)`); c.fillStyle = g; c.fillRect(q.x - len, q.y + dy - w / 2, len, w); });
+  }
+  c.restore();
+};
+P.drawGate = function (g, cam, th, tv) {
+  const c = this.ctx, X = g.x - cam, Y = C.FLOOR - g.h, f = g.face, t = this.t, open = easeB(g.t / 0.26) * (1 - clamp(g.shut / 0.13, 0, 1)); if (open <= 0.02) return;
+  const R = 96 * open * (1 + (g.on ? 0.05 * Math.sin(t * 46) : 0));
+  if (g.on) this.drawPulse(X, Y, g, th, tv);
+  this.gl(X, Y, R * 3.7, R * 3.7, th.c, 1);
+  c.save(); c.translate(X, Y); c.scale(f * 0.82, 1); c.lineJoin = 'miter';
+  c.globalAlpha = 0.72; c.fillStyle = '#0a0b3a'; c.beginPath(); c.arc(0, 0, R * 0.92, 0, 6.3); c.fill(); c.globalAlpha = 1;
+  for (let i = 0; i < 8; i++) trace(c, i * 0.7854 + 0.2, R * 0.2, R * 0.66, i % 2 ? 0.785 : -0.785, 3, i % 2 ? tv : th, 1);
+  segRing(c, R, R, 14, t * 4.2, 9, th, 0); segRing(c, R * 0.74, R * 0.74, 10, -t * 6, 7, tv, 0);
+  c.strokeStyle = th.l; c.lineWidth = 2.5; c.setLineDash([9, 11]); c.lineDashOffset = -t * 150; c.beginPath(); c.arc(0, 0, R * 1.2, 0, 6.3); c.stroke(); c.setLineDash([]);
+  const s = R * 0.3, pin = R * 0.1; c.fillStyle = '#ffffff'; for (let i = -1; i <= 1; i++) { c.fillRect(-s - pin, i * s * 0.55 - 2, (s + pin) * 2, 4); c.fillRect(i * s * 0.55 - 2, -s - pin, 4, (s + pin) * 2); }
+  c.fillStyle = '#0b0a2e'; c.fillRect(-s, -s, s * 2, s * 2); c.fillStyle = th.c; c.fillRect(-s * 0.82, -s * 0.82, s * 1.64, s * 1.64); c.fillStyle = '#c8f3ff'; c.fillRect(-s * 0.5, -s * 0.5, s, s);
+  c.restore(); this.gl(X, Y, R * 1.3, R * 1.3, '#ffffff', g.on ? 0.95 : 0.55 + 0.3 * Math.sin(t * 30));
+  if (g.on) { c.save(); c.lineJoin = 'miter'; const Q = rng(Math.floor(t * 24) * 31 + 5); for (let i = 0; i < 3; i++) { const q = Q() * 6.283; this.bolt2(zig(X + Math.cos(q) * R * 0.8, Y + Math.sin(q) * R, q, R * (0.5 + Q() * 0.6), Q), i % 2 ? tv : th, 2.8); } c.restore(); }
+};
+/* النبضة نفسها: طبقات بنفسجي وأزرق وأبيض، خيطين يلتفّون حولها، وشظايا بيانات وأرقام */
+P.drawPulse = function (X, Y, g, th, tv) {
+  const c = this.ctx, f = g.face, L = g.len, t = this.t, H = X + f * L; if (L < 6) return;
+  this.gl((X + H) / 2, Y, L * 1.2 + 120, 210, tv.c, 1);
+  const strand = (ph, front, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); let pen = false; for (let d = 0; d <= L; d += 14) { const a = d * 0.033 - t * 25 + ph; if (Math.cos(a) > 0 === front) { const x = X + f * d, y = Y + Math.sin(a) * 52; pen ? c.lineTo(x, y) : c.moveTo(x, y); pen = true; } else pen = false; } c.stroke(); };
+  c.save(); c.lineCap = 'round';
+  [0, 3.1416].forEach((ph, i) => { strand(ph, false, '#1b1160', 11); strand(ph, false, (i ? tv : th).c, 5); });
+  [[40, '#1b1160'], [32, tv.c], [23, th.c], [14, '#7fe0ff'], [6, '#ffffff']].forEach(([h, col], k) => { c.fillStyle = col; c.beginPath(); for (let d = 0; d < L; d += 12) { const hh = Math.round((h + Math.sin(d * 0.09 - t * 44 + k) * (k < 3 ? 5 : 2.5)) / 4) * 4, y = Y + Math.round(Math.sin(d * 0.022 - t * 24) * 7 / 4) * 4; c.rect(X + f * d - (f < 0 ? 12 : 0), y - hh, 12, hh * 2); } c.fill(); });
+  [0, 3.1416].forEach((ph, i) => { strand(ph, true, '#1b1160', 11); strand(ph, true, (i ? tv : th).c, 6); strand(ph, true, '#ffffff', 2); });
+  const Q = rng(77); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 24px monospace';
+  for (let i = 0; i < Math.ceil(L / 48); i++) {               // شظايا وأرقام تمشي مع النبضة
+    const d = (Q() * L + t * (900 + Q() * 700)) % L, y = Y + (Q() < 0.5 ? -1 : 1) * (50 + Q() * 44), x = X + f * d, s = 6 + Q() * 9;
+    if (i % 3 === 0) { c.lineWidth = 6; c.strokeStyle = '#1b1160'; c.fillStyle = '#d9f4ff'; const n = Q() < 0.5 ? '0' : '1'; c.strokeText(n, x, y); c.fillText(n, x, y); }
+    else { c.fillStyle = i % 2 ? tv.c : th.c; c.beginPath(); c.moveTo(x + f * s * 1.7, y); c.lineTo(x, y - s); c.lineTo(x - f * s * 2.6, y); c.lineTo(x, y + s); c.closePath(); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(x - s * 0.35, y - s * 0.35, s * 0.7, s * 0.7); }
+  }
+  // راس النبضة: معيّن يلمع
+  const q = 58 + Math.sin(t * 50) * 7; [[1, '#1b1160'], [0.8, tv.c], [0.58, th.c], [0.34, '#ffffff']].forEach(([m, col]) => { c.fillStyle = col; c.beginPath(); c.moveTo(H + f * q * 1.25 * m, Y); c.lineTo(H, Y - q * m); c.lineTo(H - f * q * 1.1 * m, Y); c.lineTo(H, Y + q * m); c.closePath(); c.fill(); });
+  c.restore(); this.gl(H, Y, 200, 200, '#ffffff', 0.9);
+};
+P.drawRings = function (X, Y, r, th, tv, front) {
+  const c = this.ctx, k = clamp(r.k, 0, 1), t = this.t; if (k <= 0.02) return;
+  if (!front) {
+    this.gl(X, Y + 8, 380 * k, 130 * k, th.c, 1);
+    const h = C.FLOOR - Y; if (h > 14) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(0, Y, 0, C.FLOOR + 8), [q, w, b] = hex(tv.c); g.addColorStop(0, `rgba(${q},${w},${b},${0.7 * k})`); g.addColorStop(1, `rgba(${q},${w},${b},0.06)`); c.fillStyle = g; c.beginPath(); c.moveTo(X - 88 * k, Y + 8); c.lineTo(X + 88 * k, Y + 8); c.lineTo(X + 132 * k, C.FLOOR + 8); c.lineTo(X - 132 * k, C.FLOOR + 8); c.closePath(); c.fill(); c.restore(); }
+    c.save(); c.globalAlpha = 0.6 * k; c.fillStyle = '#0a0b3a'; c.beginPath(); c.ellipse(X, Y + 6, 120 * k, 30 * k, 0, 0, 6.3); c.fill(); c.restore();
+  }
+  c.save(); c.globalAlpha = k; c.translate(X, Y + 4); segRing(c, 138 * k, 34 * k, 16, t * 3.6, 7.5, th, front ? 1 : -1); c.translate(0, 9); segRing(c, 104 * k, 25 * k, 12, -t * 5, 6.5, tv, front ? 1 : -1); c.restore();
+};
+P.drawPillar = function (e, X, th, tv) {
+  const c = this.ctx, t = this.t, y0 = C.FLOOR + 8, big = e.last ? 1.32 : 1, rx = 92 * big, ry = 23 * big, warn = e.st === 'warn', k = warn ? clamp(e.t / 0.16, 0, 1) : 1 - clamp((e.t - (e.last ? 0.5 : 0.36)) / 0.25, 0, 1); if (k <= 0) return;
+  // شبكة رقمية على الأرض
+  if (warn) this.gl(X, y0, rx * 2.8 * k, 110 * k, tv.c, 0.6 + 0.3 * Math.sin(t * 34));
+  c.save(); c.translate(X, y0); c.globalAlpha = 0.75 * k; c.fillStyle = '#0a0b3a'; c.beginPath(); c.ellipse(0, 0, rx * k, ry * k, 0, 0, 6.3); c.fill();
+  c.save(); c.clip(); c.globalAlpha = k; c.strokeStyle = th.c; c.lineWidth = 2; c.beginPath(); for (let i = -6; i <= 6; i++) { c.moveTo(i * 13 * big, -ry); c.lineTo(i * 22 * big, ry); if (Math.abs(i) < 4) { c.moveTo(-rx, i * 7); c.lineTo(rx, i * 7); } } c.stroke(); c.restore();
+  c.globalAlpha = k; segRing(c, rx * k, ry * k, 14, (e.last ? -1 : 1) * t * 4.5, 6.5, e.last ? tv : th, 0); segRing(c, rx * 0.62 * k, ry * 0.62 * k, 10, (e.last ? 1 : -1) * t * 6, 4.5, e.last ? th : tv, 0); c.restore();
+  if (warn) {                                              // خط تحذير يرتفع قبل العمود
+    const u = clamp(e.t / e.wait, 0, 1), h = 60 + 420 * u * u; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.35 + 0.4 * u; c.fillStyle = tv.c; c.fillRect(X - 5 - 12 * u, y0 - h, 10 + 24 * u, h); c.globalAlpha = 0.9; c.fillStyle = '#ffffff'; c.fillRect(X - 2, y0 - h, 4, h); c.restore(); return;
+  }
+  const gr = 1 - Math.pow(1 - clamp(e.t / 0.09, 0, 1), 2), H = 60 + (e.last ? 900 : 560) * gr, W = (e.last ? 88 : 62) * (0.25 + 0.75 * k) * (1 + 0.06 * Math.sin(t * 52 + e.seed));
+  const vis = Math.min(H, y0 + 40); this.gl(X, y0 - vis * 0.45, W * 5, vis * 1.35, tv.c, k);
+  c.save(); c.translate(X, y0); c.globalAlpha = Math.min(1, k * 1.6);
+  // طبقات العمود: تتموّج أطرافها وتضيق لفوق مثل اللهب
+  const wd = u => (u < 0.62 ? 1 : Math.pow(Math.max(0, 1 - (u - 0.62) / 0.38), 0.7)) * (1 + 0.55 * Math.pow(Math.max(0, 1 - u * 9), 2)), al = Math.min(1, k * 1.6);
+  [[1.12, tv.d, 0.5], [0.9, tv.c, 0.9], [0.64, th.c, 1], [0.4, '#7fe0ff', 1], [0.2, '#ffffff', 1]].forEach(([m, col, o], j) => {
+    c.globalAlpha = al * o; c.fillStyle = col; const tip = H * (1 - j * 0.045), N = 24, jag = (i, s) => (Math.sin(i * 2.1 - t * 42 + j * 1.3 + s) + Math.sin(i * 0.8 - t * 27 + s * 2)) * (4.6 - j * 0.8); c.beginPath();
+    for (let i = 0; i <= N; i++) c.lineTo(-W * m * wd(i / N) + jag(i, 0) * (i < N ? 1 : 0), -tip * i / N); for (let i = N; i >= 0; i--) c.lineTo(W * m * wd(i / N) + jag(i, 2) * (i < N ? 1 : 0), -tip * i / N); c.closePath(); c.fill();
+  });
+  c.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) { const y = ((i * 97 + t * 900) % Math.max(1, H * 0.6)); c.globalAlpha = 0.75 * k; c.fillRect(-W * 1.08, -y, W * 2.16, 3); }      // خطوط مسح تصعد
+  const Q = rng(e.seed * 91); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 26px monospace'; c.globalAlpha = k;
+  for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, x = s * (W * 1.15 + Q() * 46), y = -((Q() * H + t * (500 + Q() * 500)) % Math.max(1, H)), z = 7 + Q() * 9; if (i % 4 === 0) { const n = Q() < 0.5 ? '0' : '1'; c.lineWidth = 6; c.strokeStyle = '#1b1160'; c.strokeText(n, x, y); c.fillText(n, x, y); } else { c.fillStyle = i % 3 ? th.c : tv.l; c.fillRect(x - z / 2, y - z / 2, z, z); c.fillStyle = '#ffffff'; } }
+  c.restore();
+  c.save(); c.lineJoin = 'miter'; const B = rng(Math.floor(t * 24) * 17 + e.seed); for (let i = 0; i < (e.last ? 5 : 3); i++) { const s = B() < 0.5 ? -1 : 1; this.bolt2(zig(X + s * W * 0.7, y0 - B() * H * 0.8, -1.57 + s * (0.3 + B() * 0.9), 90 + B() * 130, B), i % 2 ? th : tv, 5 * k); } c.restore();
+  this.gl(X, y0 - 16, W * 3.6, 130, '#ffffff', 0.9 * k);
+};
+
 /* ---------- لقطة الوجه قبل السوبر ----------
    (مكان منتصف الرأس، أعلاه، وأسفل الذقن أو اللحية) في صورة img/portrait/<id>_vs.webp بعرض 640 */
 const HEAD = { '01': [98, 10, 72], '02': [100, 10, 80], '03': [96, 10, 68], '04': [96, 10, 88], '05': [100, 10, 68], '06': [98, 10, 80], '07': [97, 10, 72], '08': [99, 10, 68], '09': [100, 9, 68], '10': [98, 10, 64], '11': [101, 10, 68], '12': [100, 10, 66], '13': [93, 10, 76], '14': [97, 10, 90], '15': [100, 10, 64], '16': [103, 10, 58],
-  '17': [99, 4, 72], '18': [105, 5, 75], '19': [99, 14, 110], '20': [99, 14, 108], '21': [100, 14, 108], '22': [98, 14, 108], '23': [100, 14, 118], '24': [96, 14, 122], '25': [99, 12, 82], '26': [99, 12, 82], '27': [99, 12, 82], '28': [100, 12, 82], '29': [100, 12, 84], '30': [96, 14, 90], '31': [100, 12, 108] };
+  '17': [99, 4, 72], '18': [105, 5, 75], '19': [99, 14, 110], '20': [99, 14, 108], '21': [100, 14, 108], '22': [98, 14, 108], '23': [100, 14, 118], '24': [96, 14, 122], '25': [99, 12, 82], '26': [99, 12, 82], '27': [99, 12, 82], '28': [100, 12, 82], '29': [100, 12, 84], '30': [96, 14, 90], '31': [100, 12, 108], '32': [96, 11, 108] };
 /* الوجه مع حدوده البيضا وظله، والكتابة: ينرسمون مرة وحدة ويتخزنون (رسمهم كل لحظة ثقيل على الجوال) */
 const busts = {}, texts = {}, BPAD = 60, TW = 760, TH2 = 460;
 function silOf(col, im) { const c = mkCv(im.naturalWidth, im.naturalHeight), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }

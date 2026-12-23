@@ -3,7 +3,7 @@
 'use strict';
 const C = SH.C, $ = id => document.getElementById(id), A = window.SHAudio;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحمري', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي', '18': 'غريب', '19': 'أ. الحمادي', '20': 'بابا جابر', '21': 'السليطي', '22': 'سلمان', '23': 'جاسم', '24': 'أبو حمزة', '25': 'ياسين', '26': 'علي رمضان', '27': 'عبدالستار', '28': 'نضال', '29': 'سيد ربيع', '30': 'مروان', '31': 'خالد السيد' };
+const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحمري', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي', '18': 'غريب', '19': 'أ. الحمادي', '20': 'بابا جابر', '21': 'السليطي', '22': 'سلمان', '23': 'جاسم', '24': 'أبو حمزة', '25': 'ياسين', '26': 'علي رمضان', '27': 'عبدالستار', '28': 'نضال', '29': 'سيد ربيع', '30': 'مروان', '31': 'خالد السيد', '32': 'بوشافع' };
 const cv = $('cv'), R = new SH.Renderer(cv), cvTop = $('cvTop'), R2 = new SH.Renderer(cvTop);
 const G = SH.game = { screen: 'title', mode: 'single', picks: [null, null], stage: null, match: null, playing: false, paused: false, intro: null, trainStage: 'primary_religious_institute', diff: localStorage.getItem('shariyat.diff') || 'normal' };
 
@@ -209,7 +209,7 @@ document.addEventListener('click', e => {
 function fullscreen() { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
 
 /* ---------- اختيار المقاتل ---------- */
-const sel = { step: 0, cur: 0 }, N_TILES = SH.CHARS.length + 1, RND = SH.CHARS.length, SEL_COLS = 8;     // آخر خانة: عشوائي
+const sel = { step: 0, cur: 0 }, N_TILES = SH.CHARS.length + 1, RND = SH.CHARS.length, SEL_COLS = 7;     // آخر خانة: عشوائي
 function movesText(id) { const sp = SH.SPEC[id]; return '<b>كومبو (□ ثم ✕):</b> ' + sp.combo.name + (sp.combo2 ? '<br><b>كومبو ثاني (✕ ثم □):</b> ' + sp.combo2.name : '') + '<br><b>سوبر (△):</b> ' + sp.super.name; }
 function startSelect() {
   G.picks = [null, null]; sel.step = 0; sel.cur = 0; A.music('select');

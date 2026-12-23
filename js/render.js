@@ -321,6 +321,7 @@ class Renderer {
   drawEnt(m, e, cam) {
     const X = e.x - cam, Yb = C.FLOOR - (e.y || 0);
     if (e.type === 'summon') return this.drawSummon(e, cam);
+    if (e.type === 'pillar') return this.drawPillar(e, X, SH.themeOf(m.f[e.owner].id), SH.themeOf(m.f[e.owner].id, true));
     if (e.type === 'meteor') {
       const X = e.x - cam, Y = C.FLOOR - e.y;
       if (e.st === 'fall') {
@@ -373,13 +374,19 @@ class Renderer {
     if (!hidePlayer) {
       const alpha = f.invuln > 0 && f.state === 'down' ? 1 : 1;
       if (f.state === 'run' || f.state === 'backdash') { for (let i = 1; i <= 3; i++) this.cell(p.key, p.fr, X - f.face * i * 26, Y + p.dy, f.face, { rot: p.rot, alpha: 0.22 / i, dx: p.dx }); }
+      const digi = SH.SPEC[f.id].digi && this.limbTip(f, a);          // ذيل ضوء للقبضة أو الرجل (بوشافع)
+      if (digi) this.limbFx(f, digi, X, Y + p.dy, false);
+      if (a && f.state === 'attack' && a.rings) this.drawRings(X, Y + p.dy, a.rings, SH.themeOf(f.id), SH.themeOf(f.id, true), false);
       this.cell(p.key, p.fr, X, Y, f.face, { dx: p.dx, dy: p.dy, rot: p.rot, tint, alpha });
+      if (a && f.state === 'attack' && a.rings) this.drawRings(X, Y + p.dy, a.rings, SH.themeOf(f.id), SH.themeOf(f.id, true), true);
+      if (digi) this.limbFx(f, digi, X, Y + p.dy, true);
     }
     // طبقة المؤثر المتزامنة (للحركات القريبة فقط؛ المقذوفات كائنات مستقلة)
     if (a && f.state === 'attack' && a.kind === 'special' && (spec.layer ? (a.frame >= spec.layer[0] && a.frame <= spec.layer[1]) : (spec.hits || spec.special === 'grab' || spec.special === 'bite'))) {
       this.cell(a.key + '_fx', a.frame, X, Y, f.face, {});
     }
     if (a && f.state === 'attack' && a.bolt) this.drawBolt(a.bolt, cam);
+    if (a && f.state === 'attack' && a.gate) this.drawGate(a.gate, cam, SH.themeOf(f.id), SH.themeOf(f.id, true));
     if (a && f.state === 'attack' && a.charge) this.drawVortex(a.charge.x - cam, C.FLOOR - a.charge.y, 62, SH.themeOf(f.id, true), -1);
     // هالة الحماية
     if (f.guard && !f.low && f.state !== 'attack') { ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(this.t * 10) * 0.1; ctx.strokeStyle = '#9bd8ff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(X + f.face * 22, Y - 140, 120, -1.1 + (f.face < 0 ? Math.PI : 0), 1.1 + (f.face < 0 ? Math.PI : 0)); ctx.stroke(); ctx.restore(); }

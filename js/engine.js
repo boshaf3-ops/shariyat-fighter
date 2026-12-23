@@ -146,6 +146,7 @@ class Match {
       return true;
     }
     tgt.hits++; tgt.hitTimer = 1.2; if (tgt.hits >= 2) this.emit('hits', { slot: att.slot, cnt: tgt.hits });
+    const low = att.action && att.action.r && att.action.r.low;
     tgt.action = null; tgt.buffer = null; tgt.pending = null;
     let kd;
     if (!r.special) { tgt.chain++; kd = tgt.chain >= C.KD_HITS || tgt.air; } else kd = !!r.kd;
@@ -157,6 +158,7 @@ class Match {
     this.hitstop = Math.max(this.hitstop, r.hs || (kd ? 0.09 : dmg >= 9 ? 0.06 : 0.035));
     if (r.shake) this.shake = Math.max(this.shake, r.shake);
     if (r.special && this.lvl) this.impact(hx, hy, this.lvl === 2 && kd ? 3 : this.lvl, dir, this.th);
+    if (SH.SPEC[att.id].digi) this.digiHit(att, hx, r.special ? hy : att.air ? tgt.y + tgt.h * 0.9 : tgt.y + (low ? 126 : 203), r.special ? 2 : dmg >= 9 ? 1 : 0);      // نفس ارتفاع القبضة أو القدم
     if (kd) this.knockdown(tgt, dir, r.launch || (tgt.hp <= 0 ? 1.2 : 1), r.push);
     else { tgt.state = 'hit'; tgt.t = 0; tgt.stun = r.stun || 0.3; tgt.vx = dir * (r.push || 24) * 5; tgt.y = Math.max(0, tgt.y); tgt.vy = 0; tgt.hurtT = 0; }
     return true;
@@ -193,6 +195,14 @@ class Match {
     this.addFx('gwave', x, 0, { life: 0.6, sc: 1, th, bk: 1 });
     for (let i = 0; i < 8; i++) this.addFx('rock', x, 10, { life: 0.8, vx: (this.rand() - 0.5) * 620, vy: 260 + this.rand() * 420, g: 1700, w: 7 + this.rand() * 9, spin: (this.rand() - 0.5) * 14 });
     this.punch = { x, y, t: 0, life: 0.34, a: 0.09 }; this.glare = { t: 0, life: 0.2, a: 0.5, col: th.l };
+  }
+  /* إصابة بوشافع: دائرة إلكترونية تنفجر من مكان الضربة (lv: 0 خفيفة، 1 ثقيلة، 2 من الكومبو أو السوبر) */
+  digiHit(f, x, y, lv) {
+    const th = SH.themeOf(f.id, lv === 2 && this.lvl === 2);
+    this.addFx('digi', x, y, { life: [0.36, 0.42, 0.46][lv], sc: [0.8, 1.05, 1.2][lv], lv, th, seed: this.rand() * 999 });
+    if (lv === 2) return;
+    this.sparks(x, y, lv ? 18 : 11, lv ? 720 : 540, th); this.addFx('ring', x, y, { life: 0.26, sc: lv ? 1.1 : 0.8, col: th.l });
+    this.hitstop = Math.max(this.hitstop, lv ? 0.075 : 0.05); this.shake = Math.max(this.shake, lv ? 9 : 5);
   }
   /* نزلة على الأرض: انفجار وموجة أرضية وشقوق وصخور */
   quake(x, th, sc) {
@@ -397,6 +407,8 @@ class Match {
       case 'summon': this.runSummon(f, o, a, fr, dt); break;
       case 'butt': this.runButt(f, o, a, fr, dt); break;
       case 'laugh': this.runLaugh(f, o, a, dt); break;
+      case 'gate': this.runGate(f, o, a, fr, dt); break;
+      case 'quantum': this.runQuantum(f, o, a, fr, dt); break;
     }
   }
   specialFx(f, o, a, fr, dt) {
@@ -628,6 +640,72 @@ class Match {
       this.addFx('ring', f.x + face * 40 * S, 148 * S, { life: 0.35, sc: 1.2, col: '#9b5cff' });
     });
   }
+  /* بوابة الشريحة الرقمية (بوشافع): تنفتح البوابة، وبعدها نبضة يمشي راسها لين توصل الخصم وتضربه ثلاث مرات */
+  runGate(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face;
+    if (fr < spec.open || fr > spec.on[1] + 2) { a.gate = null; return; }
+    const g = a.gate || (a.gate = { face, t: 0, len: 0, on: false, shut: 0, hit: false });
+    g.t += dt; g.x = clamp(f.x + face * spec.mz[0] * S, C.LEFT - 60, C.RIGHT + 60); g.h = -spec.mz[1] * S;
+    if (!a.ev.open) { a.ev.open = 1; this.emit('sfx', { s: 'zap', slot: f.slot }); this.addFx('ring', g.x, g.h, { life: 0.3, sc: 1.3, col: this.th.l }); this.shake = Math.max(this.shake, 5); }
+    if (fr < spec.on[0]) {                       // شحن: خطوط ضوء تنسحب لمركز البوابة
+      if (this.rand() < 0.9) { const q = this.rand() * 6.283, d = 90 + this.rand() * 110; this.addFx('spk', g.x + Math.cos(q) * d, g.h + Math.sin(q) * d, { life: 0.2, vx: -Math.cos(q) * d * 4.6, vy: -Math.sin(q) * d * 4.6, w: 3 + this.rand() * 4, th: this.th }); }
+      return;
+    }
+    if (fr > spec.on[1]) { g.on = false; g.shut += dt; return; }
+    if (!g.on) {
+      g.on = true; a.n = 0; a.tk = 0; this.emit('sfx', { s: 'kame_fire', slot: f.slot }); this.shake = Math.max(this.shake, 13);
+      this.addFx('rays', g.x, g.h, { life: 0.35, sc: 0.75, th: this.th, seed: 5, bk: 1 }); this.addFx('ring', g.x, g.h, { life: 0.3, sc: 2, col: '#ffffff' }); this.sparks(g.x, g.h, 18, 760, this.th);
+    }
+    this.shake = Math.max(this.shake, 3);
+    const edge = face > 0 ? C.RIGHT + 160 - g.x : g.x - (C.LEFT - 160), dist = (o.x - g.x) * face; a.tk -= dt;
+    g.len = Math.max(0, Math.min(g.len + spec.speed * dt, spec.range, edge));
+    const on = (o.x - f.x) * face > -20 && dist - HALF <= g.len && o.y <= g.h + 10 && o.y + o.h >= g.h - 24;
+    g.hit = on && !['fall', 'down', 'getup', 'ko'].includes(o.state);
+    if (g.hit) g.len = Math.max(0, dist);        // النبضة توقف عند الخصم وتنفجر عليه
+    if (g.hit && a.n < spec.dmg.length && a.tk <= 0 && this.vulnerable(o)) {
+      const last = a.n === spec.dmg.length - 1;
+      this.strike(f, o, { dmg: spec.dmg[a.n], push: last ? 85 : 10, stun: 0.5, special: true, sfx: last ? 'big' : 'heavy', shake: last ? 13 : 8, hy: g.h, col: this.th.l });
+      a.n++; a.tk = 0.1;
+    }
+    if (this.rand() < 0.8) this.addFx('spk', g.x + face * this.rand() * g.len, g.h + (this.rand() < 0.5 ? 1 : -1) * 34, { life: 0.3, vx: face * (300 + this.rand() * 600), vy: (this.rand() - 0.5) * 380, g: 200, w: 3 + this.rand() * 3, th: this.rand() < 0.5 ? this.th : SH.themeOf(f.id, true) });
+  }
+  /* الاختراق الكمّي (بوشافع): يصعد على حلقتين، يضغط الشاشة، وثلاثة أعمدة تطلع تحت مكان الخصم */
+  runQuantum(f, o, a, fr, dt) {
+    const spec = a.spec, t = a.t * a.fps;
+    if (fr < spec.up) { if (this.rand() < 0.9) this.addFx('spk', f.x + (this.rand() - 0.5) * 200, this.rand() * 24, { life: 0.3, vx: 0, vy: 300 + this.rand() * 420, w: 3 + this.rand() * 4, th: this.th }); return; }
+    a.qt = (a.qt || 0) + dt;
+    if (!a.ev.up) { a.ev.up = 1; this.emit('sfx', { s: 'kame_charge', slot: f.slot }); this.addFx('gwave', f.x, 0, { life: 0.5, sc: 0.8, th: this.th, bk: 1 }); this.sparks(f.x, 20, 22, 700, this.th, 240); this.shake = Math.max(this.shake, 12); }
+    const p = clamp((t - (spec.up - 1)) / 2.6, 0, 1), d = clamp((t - 13) / 1.7, 0, 1), up = 1 - Math.pow(1 - p, 2.6);
+    a.flying = true; a.lift = Math.max(0, spec.lift * up * (1 - d * d) + (p >= 1 && !d ? Math.sin(a.qt * 6) * 5 : 0));
+    a.rings = { k: Math.min(1, p * 1.6) * (1 - d), t: a.qt };
+    if (d >= 1 && !a.ev.down) { a.ev.down = 1; this.shake = Math.max(this.shake, 8); for (let i = 0; i < 6; i++) this.addFx('dust', f.x + (i - 2.5) * 36, 4, { life: 0.5, sc: 1.1, vx: (i - 2.5) * 80 }); }
+    if (fr >= spec.press && !a.ev.press) {
+      a.ev.press = 1; const tx = clamp(o.x, C.LEFT + 10, C.RIGHT - 10);
+      this.emit('sfx', { s: 'zap', slot: f.slot }); this.shake = Math.max(this.shake, 9);
+      this.addFx('ring', f.x + a.face * 56, a.lift + 190, { life: 0.35, sc: 1.6, col: this.th.l }); this.addFx('digi', f.x + a.face * 56, a.lift + 190, { life: 0.4, sc: 0.9, th: this.th, seed: 11 });
+      spec.cols.forEach(([dx, wait], i) => this.ents.push({ type: 'pillar', owner: f.slot, face: a.face, x: tx + dx * a.face, y: 0, t: 0, st: 'warn', wait, dmg: spec.dmg[i], r: spec.reach, last: i === spec.cols.length - 1, hit: false, seed: 3 + i * 17 }));
+    }
+  }
+  updatePillar(e, i, att, tgt, dt) {
+    if (e.st === 'warn') {
+      if (this.rand() < 0.5) this.addFx('mote', e.x + (this.rand() - 0.5) * 150, this.rand() * 20, { life: 0.4, vx: 0, vy: 200 + this.rand() * 260, w: 7, th: this.th, bk: 1 });
+      if (e.t < e.wait) return;
+      e.st = 'up'; e.t = 0; this.emit('sfx', { s: e.last ? 'boom_big' : 'boom', slot: e.owner }); this.emit('sfx', { s: 'zap_fire', slot: e.owner });
+      if (e.last) this.quake(e.x, this.th, 0.8);
+      else {
+        this.addFx('gwave', e.x, 0, { life: 0.5, sc: 0.75, th: this.th, bk: 1 }); this.addFx('rays', e.x, 60, { life: 0.4, sc: 0.8, th: this.th, seed: e.seed, bk: 1 }); this.sparks(e.x, 30, 24, 860, this.th, 420);
+        for (let k = 0; k < 7; k++) this.addFx('rock', e.x + (this.rand() - 0.5) * 70, 8, { life: 0.85, vx: (this.rand() - 0.5) * 560, vy: 300 + this.rand() * 480, g: 1700, w: 7 + this.rand() * 9, spin: (this.rand() - 0.5) * 14 });
+        this.shake = Math.max(this.shake, 17);
+      }
+      return;
+    }
+    if (e.t < 0.5 && this.rand() < 0.55) this.addFx('spk', e.x + (this.rand() - 0.5) * 110, this.rand() * 300, { life: 0.35, vx: (this.rand() - 0.5) * 160, vy: 500 + this.rand() * 700, w: 3 + this.rand() * 4, th: this.th });
+    if (!e.hit && e.t > 0.05 && e.t < 0.28 && this.vulnerable(tgt) && Math.abs(tgt.x - e.x) < e.r) {
+      e.hit = true;
+      this.strike(att, tgt, { dmg: e.dmg, push: e.last ? 60 : 3, stun: 0.6, kd: e.last, special: true, sfx: e.last ? 'big' : 'heavy', launch: 1.5, shake: e.last ? 26 : 14, hy: tgt.y + 140, col: this.th.l });
+    }
+    if (e.t > (e.last ? 0.75 : 0.6)) this.ents.splice(i, 1);
+  }
   /* كتارا كاتيروكي (خالد السيد): قفزة فوق الخصم ونزلة عليه */
   runButt(f, o, a, fr, dt) {
     const spec = a.spec, [up, down] = spec.at;
@@ -718,6 +796,7 @@ class Match {
       const e = this.ents[i]; if (!e) continue; const att = this.f[e.owner], tgt = this.f[1 - e.owner]; e.t += dt; this.th = SH.themeOf(att.id, true);
       if ((e.type === 'wolf' || e.type === 'skel' || e.type === 'summon') && /run|leap|jump/.test(e.st) && this.rand() < 0.7) this.addFx('gfire', e.x - e.face * (30 + this.rand() * 40), Math.max(0, e.y || 0) * 0.6, { life: 0.35, sc: 0.55 + this.rand() * 0.3, th: this.th, bk: 1 });
       if (e.type === 'summon') this.updateSummon(e, i, att, tgt, dt);
+      else if (e.type === 'pillar') this.updatePillar(e, i, att, tgt, dt);
       else if (e.type === 'meteor') {
         if (e.st === 'fall') {
           e.y -= e.speed * dt; e.x = e.tx - e.face * Math.max(0, e.y) * 0.28;
