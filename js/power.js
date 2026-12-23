@@ -54,7 +54,7 @@ function flameSpr(th) {
   }
   x.putImageData(im, 0, 0); return flames[th.c] = c;
 }
-SH.warmPower = ids => ids.forEach(id => [false, true].forEach(s => { const th = SH.themeOf(id, s); boomSpr(th); flameSpr(th); glowSpr(th.c); glowSpr(th.l); }));
+SH.warmPower = ids => ids.forEach(id => [false, true].forEach(s => { const th = SH.themeOf(id, s); boomSpr(th); flameSpr(th); glowSpr(th.c); glowSpr(th.l); if (id === '33') { planetParts(); for (let i = 0; i < 24; i++) candySpr(i); FWC.forEach(q => glowSpr(q[0])); } }));
 
 /* ---------- أدوات ---------- */
 P.gl = function (x, y, w, h, col, a) { const c = this.ctx; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = clamp(a, 0, 1); c.imageSmoothingEnabled = true; c.drawImage(glowSpr(col), x - w / 2, y - h / 2, w, h); c.restore(); };
@@ -83,6 +83,11 @@ P.powerFx = function (m, e, cam) {
     }
     case 'pow': this.drawPow(X, Y, k, sc, th, e); return true;
     case 'digi': this.drawDigi(X, Y, k, sc, th, e); return true;
+    case 'bonpop': this.drawBonpop(X, Y, k, sc, th, e); return true;
+    case 'fw': this.drawFw(X, Y, k, e); return true;
+    case 'candy': { const w = e.w * 2.1 * (k > 0.75 ? (1 - k) / 0.25 : 1), y = Math.min(Y, C.FLOOR + 8); if (w < 1) return true; c.save(); c.translate(X, y); c.rotate(e.rot + e.spin * e.t); c.drawImage(candySpr(e.c), -w / 2, -w / 2, w, w); c.restore(); return true; }
+    case 'shard': { const L = planetParts(); if (!L) return true; const q = L[e.n * 7 % L.length], z = q.b * e.w * 2 * (k > 0.6 ? (1 - k) / 0.4 : 1); c.save(); c.translate(X, Math.min(Y, C.FLOOR + 8)); c.rotate(e.rot + e.spin * e.t); c.imageSmoothingEnabled = true; c.drawImage(q.c, -z / 2, -z / 2, z, z); c.restore(); return true; }
+    case 'rocket': { const col = FWC[e.c], y1 = C.FLOOR - e.y0, L = Math.min(150, y1 - Y); c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(0, Y, 0, Y + L + 1), [r, q, b] = hex(col[0]); g.addColorStop(0, `rgba(${r},${q},${b},1)`); g.addColorStop(1, `rgba(${r},${q},${b},0)`); c.fillStyle = g; c.fillRect(X - 4, Y, 8, L); c.fillStyle = '#ffffff'; c.fillRect(X - 3, Y - 6, 6, 16); c.restore(); this.gl(X, Y, 80, 80, col[0], 0.9); return true; }
     case 'rays': {
       const R = rng(e.seed * 131 + 5), g = c.createRadialGradient(X, Y, 0, X, Y, 430 * sc), [r1, g1, b1] = hex(th.l), ez = 1 - Math.pow(1 - k, 3);
       g.addColorStop(0, `rgba(255,255,255,${0.95 * (1 - k)})`); g.addColorStop(0.35, `rgba(${r1},${g1},${b1},${0.6 * (1 - k)})`); g.addColorStop(1, `rgba(${r1},${g1},${b1},0)`);
@@ -231,6 +236,7 @@ P.limbTip = function (f, a) {
 };
 P.limbFx = function (f, q, X, Y, front) {
   const c = this.ctx, th = SH.themeOf(f.id), tv = SH.themeOf(f.id, true), al = 1 - q.k * 0.85, x = X + f.face * q.x, y = Y + q.y;
+  if (front && SH.SPEC[f.id].candy) { this.gl(x, y, 140, 140, tv.c, 0.9 * al); c.save(); c.globalAlpha = al; this.star(x, y, 34 * al + 8, tv.c, q.k * 3, 5); this.star(x, y, 20 * al + 5, '#ffffff', q.k * 3, 5); for (let i = 0; i < 3; i++) { const z = 26 * al, a = q.k * 4 + i * 2.1; c.drawImage(candySpr(i * 7 + 2), x + Math.cos(a) * 44 - z / 2, y + Math.sin(a) * 40 - z / 2, z, z); } c.restore(); return; }
   if (front) { this.gl(x, y, 150, 150, th.c, 0.95 * al); this.gl(x, y, 66, 66, '#ffffff', 0.9 * al); c.save(); c.translate(x, y); c.scale(f.face, 1); c.lineCap = 'square'; for (let i = -1; i <= 1; i++) trace(c, i * 0.6, 14, 62 + q.k * 40, i <= 0 ? -0.785 : 0.785, 3.4 * al + 0.6, i ? tv : th, al); c.restore(); return; }
   c.save(); c.translate(X, Y); c.scale(f.face, 1); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
   if (q.s === 'kick') {                                    // قوس من الأرض لين القدم
@@ -311,10 +317,97 @@ P.drawPillar = function (e, X, th, tv) {
   this.gl(X, y0 - 16, W * 3.6, 130, '#ffffff', 0.9 * k);
 };
 
+/* ---------- القوتي: العربة والإبرة والأقلام، كوكب الحلاوة، والألعاب النارية ---------- */
+const CANDY = ['#ff5fb0', '#ffd23f', '#5fd8ff', '#8dff7a', '#ff7a5f', '#c08bff'], FWC = [['#ff4fae', '#ffd1ea'], ['#ffd23f', '#fff6c8'], ['#4fd8ff', '#dcf8ff'], ['#7dff6a', '#e6ffdf'], ['#ff6a3d', '#ffe0b0'], ['#b777ff', '#efdcff'], ['#ffffff', '#ffe98a']];
+/* قطع الحلاوة تنرسم مرة وحدة لكل نوع ولون: مصاص، بونبون مغلف، نجمة، كرة */
+const candySprs = [];
+function candySpr(n) {
+  n = n % 24; if (candySprs[n]) return candySprs[n]; const c = mkCv(48, 48), x = c.getContext('2d'), col = CANDY[n % 6], kind = n >> 2 & 3, ink = '#3a0a2a'; x.translate(24, 24); x.lineJoin = 'round'; x.lineWidth = 3; x.strokeStyle = ink;
+  const disc = (r, y) => { x.beginPath(); x.arc(0, y, r, 0, 6.3); x.fillStyle = col; x.fill(); x.stroke(); };
+  if (kind === 0) { x.fillStyle = '#ffffff'; x.fillRect(-2, 4, 4, 18); x.strokeRect(-2, 4, 4, 18); disc(12, -6); x.strokeStyle = '#ffffff'; x.lineWidth = 3; x.beginPath(); for (let i = 0; i < 22; i++) { const a = i * 0.5, r = 1 + i * 0.42; x.lineTo(Math.cos(a) * r, -6 + Math.sin(a) * r); } x.stroke(); }
+  else if (kind === 1) { x.fillStyle = col; [-1, 1].forEach(s => { x.beginPath(); x.moveTo(s * 9, 0); x.lineTo(s * 21, -9); x.lineTo(s * 18, 0); x.lineTo(s * 21, 9); x.closePath(); x.fill(); x.stroke(); }); disc(11, 0); x.strokeStyle = '#ffffff'; x.lineWidth = 3; [-4, 3].forEach(d => { x.beginPath(); x.moveTo(d - 2, -7); x.quadraticCurveTo(d + 4, 0, d - 2, 7); x.stroke(); }); }
+  else if (kind === 2) { x.fillStyle = col; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 8 : 18, a = i * 0.6283 - 1.57; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); x.stroke(); }
+  else { disc(12, 0); }
+  x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(-7, kind === 0 ? -13 : -7, 5, 4); return candySprs[n] = c;
+}
+/* قطع الكوكب: معيّنات على اتجاه حبّات الحلاوة في الرسمة الأصلية */
+let shards = null;
+function planetParts() {
+  if (shards) return shards; const im = SH.img('img/fx/33_planet.png'); if (!im.complete || !im.naturalWidth) return null;
+  const D = im.naturalWidth, N = 5, w = D * 1.02 / N, out = [], R = rng(331), cs = Math.SQRT1_2, B = Math.ceil(w * 1.5);
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+    const px = (i - j) * w * cs, py = (i + j) * w * cs, d = Math.hypot(px, py); if (d > D * 0.5 + w * 0.6) continue;
+    const c = mkCv(B, B), x = c.getContext('2d'); x.translate(B / 2, B / 2); x.beginPath(); const h = w * cs + 1; x.moveTo(0, -h); x.lineTo(h, 0); x.lineTo(0, h); x.lineTo(-h, 0); x.closePath(); x.clip(); x.drawImage(im, -D / 2 - px, -D / 2 - py);
+    out.push({ c, px: px / D, py: py / D, b: B / D, at: clamp(d / (D * 0.62), 0, 1) * 0.72 + R() * 0.14, a: R() * 6.283, d: 0.9 + R() * 0.7, s: (R() - 0.5) * 9 });
+  }
+  return shards = out;
+}
+/* الكوكب وهو يتجمع (k من 0 إلى 1) */
+P.drawPlanetForm = function (p, X, Y, th) {
+  const c = this.ctx, L = planetParts(), r = p.r, D = r * 2, t = this.t, pu = 1 + 0.05 * Math.sin(t * 24); if (!L) return;
+  this.gl(X, Y, (260 + 420 * p.k) * pu, (260 + 420 * p.k) * pu, th.c, 0.55 + 0.4 * p.k); this.gl(X, Y, (120 + 170 * p.k) * pu, (120 + 170 * p.k) * pu, '#ffffff', 0.55 * (1 - p.k * 0.5));
+  c.save(); c.translate(X, Y); c.lineCap = 'round';
+  for (let i = 0; i < 2; i++) { c.strokeStyle = i ? '#fff3a6' : th.l; c.globalAlpha = 0.75; c.lineWidth = 5 - i * 2; c.save(); c.rotate(t * (i ? -2.4 : 1.7)); c.scale(1, 0.34 + i * 0.12); c.setLineDash([26, 20]); c.beginPath(); c.arc(0, 0, r * (1.42 + i * 0.12), 0, 6.3); c.stroke(); c.restore(); }      // حلقتين مدار
+  c.setLineDash([]); c.globalAlpha = 1; c.imageSmoothingEnabled = true; const sh = p.k >= 1 ? Math.sin(t * 46) * 2 : 0; c.translate(sh, 0); c.rotate(p.t * 0.5);
+  if (p.k >= 1) c.drawImage(SH.img('img/fx/33_planet.png'), -r, -r, D, D);
+  else L.forEach(q => {
+    const u = clamp((p.k * 1.02 - q.at) / 0.14, 0, 1); if (u <= 0) return; const e = 1 - Math.pow(1 - u, 3), far = (1 - e) * r * 1.5 * q.d, z = q.b * D * (0.35 + 0.65 * e) * (1 + 0.25 * Math.sin(u * 3.14));
+    c.save(); c.globalAlpha = Math.min(1, u * 3); c.translate(q.px * D + Math.cos(q.a) * far, q.py * D + Math.sin(q.a) * far); c.rotate((1 - e) * q.s); c.drawImage(q.c, -z / 2, -z / 2, z, z); c.restore();
+  });
+  c.restore();
+  for (let i = 0; i < 7; i++) { const a = t * 2.1 + i * 0.898, z = (i % 2 ? 24 : 30) * Math.min(1, p.k * 4), R2 = r * (1.36 + 0.1 * Math.sin(t * 3 + i)); if (z < 2) continue; c.save(); c.translate(X + Math.cos(a) * R2, Y + Math.sin(a) * R2 * 0.92); c.rotate(a + t * 3); c.drawImage(candySpr(i * 5 + 3), -z / 2, -z / 2, z, z); c.restore(); }      // حلاوة تدور حوله
+};
+/* الكوكب طاير أو يلف على الخصم */
+P.drawPlanetFly = function (e, X, Y, th) {
+  const c = this.ctx, r = e.r, t = this.t, fly = e.st === 'fly', pu = 1 + 0.06 * Math.sin(t * 40), im = SH.img('img/fx/33_planet.png'); if (!im.complete || !im.naturalWidth) return;
+  this.gl(X, Y, r * 5 * pu, r * 5 * pu, th.c, 0.9);
+  if (fly) {                                               // ذيل: طبقات وردي وأصفر وأبيض
+    const dx = e.x - e.x0, dy = e.y - e.y0, L = Math.min(Math.hypot(dx, dy), 330), a = Math.atan2(dy, -dx); if (L > 20) { c.save(); c.globalCompositeOperation = 'lighter'; c.translate(X, Y); c.rotate(a); [[1, th.c, 0.55, 1], [0.7, '#ffd23f', 0.5, 0.82], [0.4, '#ffffff', 0.6, 0.6]].forEach(([w, col, al, l]) => { const g = c.createLinearGradient(0, 0, L * l + r, 0), [q, s, b] = hex(col); g.addColorStop(0, `rgba(${q},${s},${b},${al})`); g.addColorStop(1, `rgba(${q},${s},${b},0)`); c.fillStyle = g; c.beginPath(); c.moveTo(0, -r * w); c.quadraticCurveTo(L * l * 0.6, -r * w * 0.8, L * l + r, 0); c.quadraticCurveTo(L * l * 0.6, r * w * 0.8, 0, r * w); c.closePath(); c.fill(); }); c.restore(); }
+  }
+  const sq = fly ? 1 : 1 + 0.05 * Math.sin(t * 60), z = fly ? 1 : 1 + clamp((e.t - 0.24) / 0.16, 0, 1) * 0.16;
+  c.save(); c.translate(X, Y); c.scale(sq * z, z / sq); c.rotate(e.rot); c.imageSmoothingEnabled = true; c.drawImage(im, -r, -r, r * 2, r * 2); c.restore();
+  if (!fly) { this.gl(X, Y, r * 2.6, r * 2.6, '#ffffff', clamp((e.t - 0.18) / 0.22, 0, 1) * 0.95); c.save(); c.strokeStyle = th.l; c.lineWidth = 6; for (let i = 0; i < 3; i++) { c.globalAlpha = 0.8; c.beginPath(); const a = e.rot * 1.3 + i * 2.09; c.arc(X, Y, r * (1.1 + i * 0.07), a, a + 1.1); c.stroke(); } c.restore(); }
+};
+/* العربة: تنط من الأرض وترتج، وترجع تختفي */
+P.drawCart = function (q, X, th) {
+  const im = SH.img('img/fx/33_cart.png'); if (!im.complete || !im.naturalWidth) return; const c = this.ctx, k = easeB(q.k) * (1 - q.out), y0 = C.FLOOR + 6; if (k < 0.03) return;
+  const H = 246, W = H * im.naturalWidth / im.naturalHeight, up = Math.sin(clamp(q.k, 0, 1) * 3.14) * 34 + q.kick * 8, wob = Math.sin(this.t * 38) * (0.05 * q.kick + (q.k < 1 ? 0.05 : 0));
+  this.gl(X, y0 - H * 0.5, W * 2.6, H * 1.7, th.c, 0.5 * (1 - q.out));
+  c.save(); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(X, C.FLOOR + 6, W * 0.5 * k, 11 * k, 0, 0, 6.3); c.fill(); c.translate(X - q.face * q.kick * 9, y0 - up); c.rotate(wob); c.scale(q.face * k * (1 - 0.06 * q.kick), k * (1 + 0.07 * q.kick)); c.imageSmoothingEnabled = true; c.drawImage(im, -W / 2, -H, W, H); c.restore();
+};
+P.drawSyringe = function (x, y, w, face, rot, a) { const im = SH.img('img/fx/33_syringe.png'); if (!im.complete || !im.naturalWidth) return; const c = this.ctx, h = w * im.naturalHeight / im.naturalWidth; c.save(); c.globalAlpha = a == null ? 1 : a; c.translate(x, y); c.scale(face, 1); c.rotate(rot || 0); c.imageSmoothingEnabled = true; c.drawImage(im, -w / 2, -h / 2, w, h); c.restore(); };
+/* ثلاثة أقلام ملونة مع بعض */
+const PENS = [['#ff4b4b', '#ffd23f', '#3fa9ff'], ['#7ddc4a', '#c36bff', '#ff8a2e']];
+P.drawPencils = function (x, y, face, seed, t) {
+  const c = this.ctx, cols = PENS[seed % 2]; c.save(); c.translate(x, y); c.scale(face, 1); c.lineJoin = 'round';
+  cols.forEach((col, i) => { c.save(); c.translate(i === 1 ? 20 : -8, (i - 1) * 21 + Math.sin(t * 30 + i * 2) * 3); c.rotate((i - 1) * 0.07); const L = 78, h = 7; c.lineWidth = 4; c.strokeStyle = '#23121c'; c.beginPath(); c.moveTo(-L / 2, -h); c.lineTo(L * 0.24, -h); c.lineTo(L / 2, 0); c.lineTo(L * 0.24, h); c.lineTo(-L / 2, h); c.closePath(); c.stroke(); c.fillStyle = '#f3cf9e'; c.fill(); c.fillStyle = col; c.fillRect(-L / 2 + 9, -h, L * 0.74 - 9, h * 2); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(-L / 2 + 9, -h + 2, L * 0.74 - 9, 3); c.fillStyle = '#ff9dc0'; c.fillRect(-L / 2, -h, 9, h * 2); c.fillStyle = col; c.beginPath(); c.moveTo(L / 2, 0); c.lineTo(L * 0.39, -3); c.lineTo(L * 0.39, 3); c.closePath(); c.fill(); c.restore(); });
+  c.restore();
+};
+/* فرقعة الحلاوة: نجمة بيضا، حلقة نقط، وخطوط وردي وأصفر */
+P.drawBonpop = function (X, Y, k, sc, th, e) {
+  const c = this.ctx, R = rng(e.seed * 91 + 3), ez = 1 - Math.pow(1 - k, 3), off = R() * 6.283; this.gl(X, Y, 290 * sc, 290 * sc, th.c, 0.9 * (1 - k));
+  c.save(); c.globalAlpha = 1 - k * k; this.star(X, Y, 74 * sc * (0.45 + ez * 0.6), th.c, off + k, 8); this.star(X, Y, 50 * sc * (0.45 + ez * 0.6), '#fff3a6', -off - k, 8); this.star(X, Y, 28 * sc * (1.1 - k * 0.5), '#ffffff', k, 6);
+  for (let i = 0; i < 12; i++) { const a = off + i * 0.5236, r = (34 + 86 * ez) * sc, s = (i % 2 ? 9 : 6) * sc * (1 - k * 0.6); c.fillStyle = CANDY[i % 6]; c.beginPath(); c.arc(X + Math.cos(a) * r, Y + Math.sin(a) * r, s, 0, 6.3); c.fill(); } c.restore();
+};
+/* انفجار الألعاب النارية (f: 0 كرة، 1 حلقتين، 2 نجمة، 3 قلب) */
+P.drawFw = function (X, Y, k, e) {
+  const c = this.ctx, [col, lt] = FWC[e.c], [c2, l2] = FWC[(e.c + 3) % 7], R = rng(e.seed * 53 + 1), n = 30, S1 = 205 * e.sc, ez = p => 1 - Math.pow(1 - p, 3.2), k0 = Math.max(0, k - 0.1 * (1 - k * 0.4)), fall = q => 52 * q * q, al = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
+  if (k < 0.3) { this.gl(X, Y, 480 * e.sc, 480 * e.sc, col, 0.8 * (1 - k / 0.3)); this.gl(X, Y, 170 * e.sc, 170 * e.sc, '#ffffff', 0.9 * (1 - k / 0.3)); } else this.gl(X, Y, 560 * e.sc, 560 * e.sc, col, 0.42 * al);
+  c.save(); c.lineCap = 'round';
+  const draw = (a, r, C1, L1, w) => { const d0 = r * ez(k0), d1 = r * ez(k), x0 = X + Math.cos(a) * d0, y0 = Y + Math.sin(a) * d0 + fall(k0), x1 = X + Math.cos(a) * d1, y1 = Y + Math.sin(a) * d1 + fall(k); c.globalAlpha = al * 0.9; c.strokeStyle = C1; c.lineWidth = w * (1 - k * 0.5); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.globalAlpha = al; c.fillStyle = k > 0.5 && R() < 0.5 ? '#ffffff' : L1; const s = w * 1.15 * (1 - k * 0.45); c.fillRect(x1 - s / 2, y1 - s / 2, s, s); };
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + R() * 0.06; let r = S1;
+    if (e.f === 2) r = S1 * (0.55 + 0.55 * Math.pow(Math.abs(Math.cos(a * 2.5 + 0.7854)), 2)); else if (e.f === 3) { const u = i / n * 6.283, hx = 16 * Math.pow(Math.sin(u), 3), hy = -(13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)); draw(Math.atan2(hy, hx), Math.hypot(hx, hy) / 17 * S1, col, lt, 13); continue; } else r *= 0.86 + R() * 0.24;
+    draw(a, r, col, lt, 11);
+  }
+  if (e.f !== 3) for (let i = 0; i < 16; i++) draw(i / 16 * 6.283 + 0.2, S1 * (e.f === 1 ? 0.52 : 0.4 + R() * 0.16), c2, l2, 9);
+  c.restore();
+};
+
 /* ---------- لقطة الوجه قبل السوبر ----------
    (مكان منتصف الرأس، أعلاه، وأسفل الذقن أو اللحية) في صورة img/portrait/<id>_vs.webp بعرض 640 */
 const HEAD = { '01': [98, 10, 72], '02': [100, 10, 80], '03': [96, 10, 68], '04': [96, 10, 88], '05': [100, 10, 68], '06': [98, 10, 80], '07': [97, 10, 72], '08': [99, 10, 68], '09': [100, 9, 68], '10': [98, 10, 64], '11': [101, 10, 68], '12': [100, 10, 66], '13': [93, 10, 76], '14': [97, 10, 90], '15': [100, 10, 64], '16': [103, 10, 58],
-  '17': [99, 4, 72], '18': [105, 5, 75], '19': [99, 14, 110], '20': [99, 14, 108], '21': [100, 14, 108], '22': [98, 14, 108], '23': [100, 14, 118], '24': [96, 14, 122], '25': [99, 12, 82], '26': [99, 12, 82], '27': [99, 12, 82], '28': [100, 12, 82], '29': [100, 12, 84], '30': [96, 14, 90], '31': [100, 12, 108], '32': [96, 11, 108] };
+  '17': [99, 4, 72], '18': [105, 5, 75], '19': [99, 14, 110], '20': [99, 14, 108], '21': [100, 14, 108], '22': [98, 14, 108], '23': [100, 14, 118], '24': [96, 14, 122], '25': [99, 12, 82], '26': [99, 12, 82], '27': [99, 12, 82], '28': [100, 12, 82], '29': [100, 12, 84], '30': [96, 14, 90], '31': [100, 12, 108], '32': [96, 11, 108], '33': [91, 13, 108] };
 /* الوجه مع حدوده البيضا وظله، والكتابة: ينرسمون مرة وحدة ويتخزنون (رسمهم كل لحظة ثقيل على الجوال) */
 const busts = {}, texts = {}, BPAD = 60, TW = 760, TH2 = 460;
 function silOf(col, im) { const c = mkCv(im.naturalWidth, im.naturalHeight), x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }

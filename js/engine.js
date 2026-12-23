@@ -161,6 +161,7 @@ class Match {
     this.hitstop = Math.max(this.hitstop, r.hs || (kd ? 0.09 : dmg >= 9 ? 0.06 : 0.035));
     if (r.shake) this.shake = Math.max(this.shake, r.shake);
     if (r.special && this.lvl) this.impact(hx, hy, this.lvl === 2 && kd ? 3 : this.lvl, dir, this.th);
+    if (SH.SPEC[att.id].candy && !r.special) this.candyHit(att, hx, att.air ? tgt.y + tgt.h * 0.9 : tgt.y + (low ? 126 : 203), dmg >= 9 ? 1 : 0);
     if (SH.SPEC[att.id].digi) this.digiHit(att, hx, r.special ? hy : att.air ? tgt.y + tgt.h * 0.9 : tgt.y + (low ? 126 : 203), r.special ? 2 : dmg >= 9 ? 1 : 0);      // نفس ارتفاع القبضة أو القدم
     if (kd) this.knockdown(tgt, dir, r.launch || (tgt.hp <= 0 ? 1.2 : 1), r.push);
     else { tgt.state = 'hit'; tgt.t = 0; tgt.stun = r.stun || 0.3; tgt.vx = dir * (r.push || 24) * 5; tgt.y = Math.max(0, tgt.y); tgt.vy = 0; tgt.hurtT = 0; }
@@ -172,6 +173,7 @@ class Match {
     f.hp = 1; f.lastRound = this.round; f.energy = 100;
     f.state = 'idle'; f.stun = 0; f.y = 0; f.vy = 0; f.vx = 0; f.chain = 0; f.hits = 0; f.guard = false; f.held = null; f.buffer = null; f.pending = null; f.action = null; f.burn = 0; f.hot = 0; f.invuln = 6;
     if (att && att.state === 'attack') { att.state = 'idle'; att.action = null; att.vx = 0; }
+    this.ents.forEach(e => { if (e.song) this.emit('sfxstop', { s: e.song }); });
     this.proj.length = 0; this.ents.length = 0; this.hitstop = 0;
     this.begin(f, 'last', true);
   }
@@ -207,6 +209,14 @@ class Match {
     this.sparks(x, y, lv ? 18 : 11, lv ? 720 : 540, th); this.addFx('ring', x, y, { life: 0.26, sc: lv ? 1.1 : 0.8, col: th.l });
     this.hitstop = Math.max(this.hitstop, lv ? 0.075 : 0.05); this.shake = Math.max(this.shake, lv ? 9 : 5);
   }
+  /* إصابة القوتي: فرقعة حلاوة ونجوم من مكان الضربة */
+  candyHit(f, x, y, lv) {
+    const th = SH.themeOf(f.id, true); this.addFx('bonpop', x, y, { life: lv ? 0.42 : 0.34, sc: lv ? 1.15 : 0.85, th, seed: this.rand() * 999 });
+    this.candies(x, y, lv ? 9 : 6, lv ? 460 : 340); this.emit('sfx', { s: 'bon_pop', slot: f.slot });
+    this.hitstop = Math.max(this.hitstop, lv ? 0.07 : 0.045); this.shake = Math.max(this.shake, lv ? 8 : 4);
+  }
+  /* حلاوة تتطاير: مصاص، بونبون مغلف، نجمة، كرة علك (c: النوع واللون) */
+  candies(x, y, n, sp, up, o) { for (let i = 0; i < n; i++) { const a = this.rand() * 6.283, v = sp * (0.35 + this.rand() * 0.8); this.addFx('candy', x, y, Object.assign({ life: 0.6 + this.rand() * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 + (up == null ? 160 : up), g: 1100, w: 11 + this.rand() * 9, c: Math.floor(this.rand() * 24), rot: this.rand() * 6.283, spin: (this.rand() - 0.5) * 18 }, o || {})); } }
   /* نزلة على الأرض: انفجار وموجة أرضية وشقوق وصخور */
   quake(x, th, sc) {
     // الانفجار الكبير ورا الشخصية عشان تبقى واضحة، وانفجارات أصغر قدام على الأطراف
@@ -266,7 +276,7 @@ class Match {
     };
     if (p.floor) { p.y = (p.h) / 2 + 4; }
     if (spec.range) p.limit = f.x + face * spec.range;
-    if (spec.push) p.push = spec.push;
+    if (spec.push) p.push = spec.push; if (spec.candy) p.candy = spec.candy;
     // الخصم ملاصق: المقذوف يطلع من عنده بدل ما يعدّيه (الشخصيات 19–30)
     if (+f.id >= 19) { const o = this.f[1 - f.slot], d = (o.x - f.x) * face; if (d > -20 && d < mx * S) p.x = o.x; }
     this.proj.push(p);
@@ -295,6 +305,7 @@ class Match {
             const r = { dmg: p.dmg, push: p.push || (p.big ? 60 : 36), stun: 0.4, kd: p.kd, special: true, sfx: p.hit === 'big' ? 'big' : 'light', burn: p.burn, hy: p.y, col: p.glow };
             this.strike(att, t, r);
             if (p.burn) { for (let k = 0; k < 14; k++) this.addFx('ember', p.x, p.y, { life: 0.7, vx: (this.rand() - 0.5) * 360, vy: 120 + this.rand() * 260, col: p.glow || (this.rand() < 0.5 ? '#ffd23f' : '#ff5a1e') }); this.addFx('ring', p.x, p.y, { life: 0.4, sc: 1.4, col: p.glow || '#ff8a3d' }); this.emit('sfx', { s: 'boom', slot: att.slot }); }
+            if (p.candy) { this.candies(p.x, p.y, p.candy, 420); this.addFx('bonpop', p.x, p.y, { life: 0.4, sc: p.candy > 6 ? 1.2 : 0.85, th: p.th, seed: p.seed * 99 }); this.emit('sfx', { s: 'bon_pop', slot: att.slot }); }
             if (p.ball) this.addFx('ballboom', p.x, p.y, { life: 0.35, sc: 1 });
             if (p.pop) { this.addFx('img', p.x, p.y, { src: 'img/fx/01_bubble_burst.png', w: 130, life: 0.32, noflip: 1, grow: 0.5 }); this.addFx('ring', p.x, p.y, { life: 0.28, sc: 0.9, col: '#6ec8ff' }); }
             if (!p.pierce) dead = true;
@@ -412,6 +423,8 @@ class Match {
       case 'laugh': this.runLaugh(f, o, a, dt); break;
       case 'gate': this.runGate(f, o, a, fr, dt); break;
       case 'quantum': this.runQuantum(f, o, a, fr, dt); break;
+      case 'cart': this.runCart(f, o, a, fr, dt); break;
+      case 'planet': this.runPlanet(f, o, a, fr, dt); break;
     }
   }
   specialFx(f, o, a, fr, dt) {
@@ -709,6 +722,93 @@ class Match {
     }
     if (e.t > (e.last ? 0.75 : 0.6)) this.ents.splice(i, 1);
   }
+  /* عربة الأدوات والإبرة (القوتي): العربة تنط قدامه، يسحب الإبرة، يرميها، ووراها أقلام ملونة */
+  runCart(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face, t = a.t * a.fps, x = f.x + face * spec.cx * S;
+    if (fr < spec.cart[0]) return;
+    const k = clamp((t - (spec.cart[0] - 1)) / 1.7, 0, 1), out = clamp((t - (spec.cart[1] - 1)) / 1.5, 0, 1);
+    const c = a.cart || (a.cart = { face, x, kick: 0, t: 0 }); c.t += dt; c.x = x; c.k = k; c.out = out; c.kick = Math.max(0, c.kick - dt * 5.5);
+    if (!a.ev.cart) { a.ev.cart = 1; this.emit('sfx', { s: 'cart_in', slot: f.slot }); for (let i = 0; i < 6; i++) this.addFx('dust', x + (i - 2.5) * 22, 4, { life: 0.45, sc: 0.9, vx: (i - 2.5) * 70 }); this.addFx('gwave', x, 0, { life: 0.4, sc: 0.42, th: this.th, bk: 1 }); }
+    if (k >= 1 && !a.ev.set) { a.ev.set = 1; this.shake = Math.max(this.shake, 6); this.addFx('bonpop', x, 215, { life: 0.4, sc: 0.9, th: this.th, seed: 5 }); this.sparks(x, 200, 14, 420, this.th, 200); }
+    // الإبرة: تطلع من العربة ليده، ترجع معه ورا، ثم تنطلق
+    if (fr >= 5 && fr < spec.volley[0][0]) {
+      const u = clamp((t - 4) / 1.5, 0, 1), v = clamp((t - 5.6) / 1.2, 0, 1), e = 1 - (1 - u) * (1 - u);
+      a.held = { x: f.x + face * (92 + (62 - 92) * e + (-42 - 62) * v) * S, y: (118 + 52 * e + 34 * v) * S, rot: -1.25 * e - 0.55 * v, k: Math.min(1, u * 1.6) };
+      if (!a.ev.pull) { a.ev.pull = 1; this.emit('sfx', { s: 'needle_up', slot: f.slot }); this.addFx('ring', a.held.x, a.held.y, { life: 0.3, sc: 0.8, col: this.th.l }); }
+      if (this.rand() < 0.6) this.addFx('mote', a.held.x + (this.rand() - 0.5) * 60, a.held.y + (this.rand() - 0.5) * 40, { life: 0.35, vx: 0, vy: 60, w: 5, th: this.th });
+    } else a.held = null;
+    spec.volley.forEach(([at, what, speed, dy], i) => {
+      if (a.ev['v' + i] || fr < at) return; a.ev['v' + i] = 1; const pen = what === 'pencils'; c.kick = pen ? 1 : 0.5;
+      this.spawnProj(f, { f: at, spr: { kind: what, w: pen ? 104 : 168, seed: i }, speed, dmg: spec.dmg[i], hit: pen ? 'light' : 'big', fx: pen ? 'pencil_shot' : 'needle_shot', h: 60, mz: pen ? [spec.cx + 14, -132] : [122, -134], y: dy, push: i === spec.volley.length - 1 ? 70 : 8, candy: pen ? 5 : 9 }, a);
+      this.shake = Math.max(this.shake, pen ? 6 : 10); this.sparks(this.proj[this.proj.length - 1].x, 200, pen ? 8 : 14, 520, this.th);
+    });
+    if (out >= 1 && !a.ev.gone) { a.ev.gone = 1; this.addFx('bonpop', x, 90, { life: 0.35, sc: 0.8, th: this.th, seed: 9 }); this.candies(x, 80, 6, 280); this.emit('sfx', { s: 'bon_pop', slot: f.slot }); a.cart = null; }
+    if (out >= 1) a.cart = null;
+  }
+  /* كوكب بون بون (القوتي): الكوكب يتجمع فوق يديه مع الصوت، ثم يرميه */
+  runPlanet(f, o, a, fr, dt) {
+    const spec = a.spec, face = a.face, t = a.t * a.fps, [f0, f1] = spec.form;
+    if (fr < f0) return;
+    if (fr < spec.toss) {
+      const p = a.planet || (a.planet = { t: 0, k: 0, n: 0, r: spec.r }), back = clamp((t - (f1 + 0.1)) / 0.9, 0, 1);
+      p.t += dt; p.k = clamp((t - (f0 - 1)) / (f1 - f0 + 0.7), 0, 1); p.back = back;
+      p.x = f.x + face * (4 - 34 * back) * S; p.y = 352 + 92 * Math.min(1, p.k * 3) + Math.sin(p.t * 5) * 3 + 6 * back;
+      if (!a.ev.song) { a.ev.song = 1; this.emit('sfx', { s: spec.song, slot: f.slot }); this.addFx('gwave', f.x, 0, { life: 0.5, sc: 0.8, th: this.th, bk: 1 }); this.shake = Math.max(this.shake, 8); }
+      const step = Math.floor(p.k * 9); if (step > p.n) { p.n = step; this.emit('sfx', { s: 'bon_pop', slot: f.slot }); this.addFx('ring', p.x, p.y, { life: 0.35, sc: 0.8 + p.k * 0.9, col: step % 2 ? this.th.l : '#fff3a6' }); this.shake = Math.max(this.shake, 3 + p.k * 5); }
+      if (this.rand() < 0.75) { const q = this.rand() * 6.283, d = 190 + this.rand() * 150; this.addFx('spk', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d, { life: 0.24, vx: -Math.cos(q) * d * 3.6, vy: -Math.sin(q) * d * 3.6, w: 3 + this.rand() * 4, th: this.th, bk: 1 }); }
+      if (p.k >= 1 && !a.ev.full) { a.ev.full = 1; this.emit('sfx', { s: 'bon_full', slot: f.slot }); this.addFx('rays', p.x, p.y, { life: 0.6, sc: 0.9, th: this.th, seed: 4, bk: 1 }); this.addFx('ring', p.x, p.y, { life: 0.4, sc: 2.2, col: '#ffffff' }); this.candies(p.x, p.y, 10, 420, 40); this.shake = Math.max(this.shake, 14); this.glare = { t: 0, life: 0.16, a: 0.28, col: this.th.l }; }
+      return;
+    }
+    if (a.ev.toss) return;
+    a.ev.toss = 1; const p = a.planet || { x: f.x, y: 440, t: 0 }; a.planet = null;
+    const x0 = p.x + face * 40, d = Math.max(0, (o.x - x0) * face);
+    this.emit('sfx', { s: 'planet_throw', slot: f.slot }); this.shake = Math.max(this.shake, 15); this.addFx('ring', x0, p.y, { life: 0.3, sc: 2, col: this.th.l }); this.sparks(x0, p.y - 60, 20, 760, this.th);
+    this.ents.push({ type: 'planet', owner: f.slot, face, x: x0, y: p.y, x0, y0: p.y, tx: x0 + face * d, T: Math.max(0.3, d / spec.speed), t: 0, st: 'fly', r: spec.r, dmg: spec.dmg, n: 0, rot: p.t * 0.5, song: spec.song });
+  }
+  updatePlanet(e, i, att, tgt, dt) {
+    e.rot += dt * e.face * (e.st === 'grind' ? 15 : 7);
+    const free = () => this.ents.indexOf(e) >= 0, near = () => Math.abs(tgt.x - e.x) < e.r + HALF * 0.5 && tgt.y < 150;
+    if (e.st === 'fly') {                         // يتبع الخصم على خفيف: المشي ما يفلت منه، والقفز بوقته يفلت
+      const k = clamp(e.t / e.T, 0, 1), lim = 300 * dt; e.tx = clamp(e.tx + clamp(tgt.x - e.tx, -lim, lim), C.LEFT - 60, C.RIGHT + 60); if ((e.tx - e.x0) * e.face < 0) e.tx = e.x0;
+      e.x = e.x0 + (e.tx - e.x0) * k; e.y = e.y0 + (138 - e.y0) * k * k + Math.sin(k * 3.14) * 34;
+      if (this.rand() < 0.8) this.addFx('candy', e.x - e.face * e.r * 0.7, e.y + (this.rand() - 0.5) * e.r * 1.3, { life: 0.7, vx: -e.face * (80 + this.rand() * 260), vy: 60 + this.rand() * 160, g: 700, w: 12 + this.rand() * 9, c: Math.floor(this.rand() * 24), rot: this.rand() * 6, spin: (this.rand() - 0.5) * 14 });
+      if (this.rand() < 0.7) this.addFx('spk', e.x - e.face * e.r * 0.8, e.y + (this.rand() - 0.5) * e.r * 1.6, { life: 0.3, vx: -e.face * (260 + this.rand() * 420), vy: (this.rand() - 0.4) * 200, w: 4 + this.rand() * 4, th: this.th });
+      if (k < 1) return;
+      e.t = 0; if (near() && this.vulnerable(tgt)) { e.st = 'grind'; e.hit = true; } else this.planetBoom(e, i, att, tgt);
+      return;
+    }
+    // وصل: يلف على الخصم ثم ينفجر
+    e.x += (tgt.x - e.face * 26 - e.x) * Math.min(1, dt * 10); this.shake = Math.max(this.shake, 9);
+    if (this.rand() < 0.9) this.sparks(tgt.x - e.face * 30, 80 + this.rand() * 170, 2, 700, this.th, 160);
+    if (e.n < 2 && e.t >= e.n * 0.17) {
+      e.n++; this.lvl = 2; this.strike(att, tgt, { dmg: e.dmg[e.n - 1], push: 4, stun: 0.6, special: true, sfx: 'heavy', shake: 12, hy: 170, col: this.th.l }); if (!free()) return;
+      this.candies(tgt.x - e.face * 40, 170, 7, 480); this.emit('sfx', { s: 'bon_pop', slot: att.slot });
+    }
+    if (e.t >= 0.4) this.planetBoom(e, i, att, tgt);
+  }
+  planetBoom(e, i, att, tgt) {
+    const ok = Math.abs(tgt.x - e.x) < e.r + 60 && tgt.y < 170 && this.vulnerable(tgt);
+    this.emit('sfxstop', { s: e.song }); this.emit('sfx', { s: 'boom_big', slot: att.slot }); this.emit('sfx', { s: 'planet_boom', slot: att.slot });
+    if (ok) { this.lvl = 2; this.strike(att, tgt, { dmg: e.hit ? e.dmg[2] : e.dmg[2] + 8, push: 70, stun: 0.6, kd: true, special: true, sfx: 'big', launch: 1.55, shake: 30, hy: tgt.y + 140, col: this.th.l }); if (this.ents.indexOf(e) < 0) return; }
+    this.quake(e.x, this.th, 0.92);
+    for (let k = 0; k < 26; k++) { const q = this.rand() * 6.283, v = 300 + this.rand() * 760; this.addFx('shard', e.x + Math.cos(q) * 60, Math.max(20, e.y + Math.sin(q) * 60), { life: 0.9 + this.rand() * 0.6, vx: Math.cos(q) * v, vy: Math.sin(q) * v * 0.7 + 380, g: 1500, n: k, w: e.r, rot: q, spin: (this.rand() - 0.5) * 16 }); }
+    this.candies(e.x, e.y, 22, 820, 420); this.ents.splice(this.ents.indexOf(e), 1);
+    if (ok || e.hit) this.fireworks(e.x, att.slot, 11);
+  }
+  /* ألعاب نارية في السما: صواريخ تطلع وتنفجر بأشكال وألوان، والختام ثلاثة مع بعض */
+  fireworks(x, slot, n) {
+    const L = []; for (let k = 0; k < n; k++) { const end = n > 6 && k >= n - 3; L.push({ end, at: end ? 0.3 + (n - 3) * 0.2 + 0.22 : 0.12 + k * 0.2, dx: end ? (k - n + 2) * 300 : [-150, 170, -330, 340, 0, -230, 240, -420][k % 8] + (this.rand() - 0.5) * 60, y: end ? 430 + (k - n + 2 ? 0 : 45) : 345 + this.rand() * 125, c: end ? [2, 0, 1][k - n + 3] : (k * 5 + Math.floor(this.rand() * 3)) % 7, s: end ? 1.3 : 0.85 + this.rand() * 0.3, f: end ? [0, 3, 0][k - n + 3] : k % 4 }); }
+    this.ents.push({ type: 'show', owner: slot, face: 1, x: -9999, y: 0, sx: x, t: 0, L });
+  }
+  updateShow(e, i) {
+    const UP = 0.34; let left = 0;
+    e.L.forEach(q => {
+      if (q.done) return; left++; const x = clamp((q.end ? this.cam + C.W / 2 : e.sx) + q.dx, this.cam + 120, this.cam + C.W - 120);
+      if (!q.up && e.t >= q.at) { q.up = 1; q.x = x; this.addFx('rocket', x, 40, { life: UP, vy: (q.y - 40) / UP, y0: 40, c: q.c }); this.emit('sfx', { s: 'fw_up', slot: e.owner }); }
+      if (q.up && e.t >= q.at + UP) { q.done = 1; this.addFx('fw', q.x, q.y, { life: 1.25, sc: q.s, c: q.c, f: q.f, seed: this.rand() * 999 }); this.emit('sfx', { s: 'fw_pop', slot: e.owner }); }
+    });
+    if (!left && e.t > e.L[e.L.length - 1].at + UP + 0.65) this.ents.splice(i, 1);
+  }
   /* كتارا كاتيروكي (خالد السيد): قفزة فوق الخصم ونزلة عليه */
   runButt(f, o, a, fr, dt) {
     const spec = a.spec, [up, down] = spec.at;
@@ -800,6 +900,8 @@ class Match {
       if ((e.type === 'wolf' || e.type === 'skel' || e.type === 'summon') && /run|leap|jump/.test(e.st) && this.rand() < 0.7) this.addFx('gfire', e.x - e.face * (30 + this.rand() * 40), Math.max(0, e.y || 0) * 0.6, { life: 0.35, sc: 0.55 + this.rand() * 0.3, th: this.th, bk: 1 });
       if (e.type === 'summon') this.updateSummon(e, i, att, tgt, dt);
       else if (e.type === 'pillar') this.updatePillar(e, i, att, tgt, dt);
+      else if (e.type === 'planet') this.updatePlanet(e, i, att, tgt, dt);
+      else if (e.type === 'show') this.updateShow(e, i);
       else if (e.type === 'meteor') {
         if (e.st === 'fall') {
           e.y -= e.speed * dt; e.x = e.tx - e.face * Math.max(0, e.y) * 0.28;
@@ -1072,13 +1174,14 @@ class Match {
     this.phase = 'roundover'; this.pt = 0; this.roundWinner = w;
     if (w >= 0) { this.score[w]++; this.f[w].perfect = this.f[w].hp >= this.f[w].maxHp; }
     this.emit('ko', { winner: w, time: dead < 0 });
+    if (w >= 0 && SH.SPEC[this.f[w].id].candy && !this.ents.some(e => e.type === 'show')) this.fireworks(this.f[w].x, w, 5);      // القوتي يحتفل بألعاب نارية
     if (w >= 0 && this.score[w] >= this.winsNeeded) this.winner = w;
     this.f.forEach((f, i) => { if (i === w && f.hp > 0) { f.action = null; f.state = 'win'; f.t = 0; } });
   }
   /* تعتيم الساحة وقت السوبر، وتقريب الشاشة والوميض لحظة الضربة */
   updatePower(dt) {
-    const on = this.f.some(f => f.state === 'attack' && f.action && f.action.name === 'super' && f.action.frame < 15) || this.proj.some(p => p.lv === 2) || this.ents.length > 0;
-    const mid = !on && (this.f.some(f => f.state === 'attack' && f.action && f.action.kind === 'special' && f.action.frame < 15) || this.proj.length > 0), to = on ? 1 : mid ? 0.62 : 0;
+    const on = this.f.some(f => f.state === 'attack' && f.action && f.action.name === 'super' && f.action.frame < 15) || this.proj.some(p => p.lv === 2) || this.ents.some(e => e.type !== 'show' || e.L.length > 6);
+    const mid = !on && (this.f.some(f => f.state === 'attack' && f.action && f.action.kind === 'special' && f.action.frame < 15) || this.proj.length > 0 || this.ents.length > 0), to = on ? 1 : mid ? 0.62 : 0;
     this.dim += (to - this.dim) * Math.min(1, dt * (to > this.dim ? 14 : 5));
     if (this.hitstop > 0) this.f.forEach(f => { f.flash = Math.max(0, f.flash - dt); });        // الوميض الأبيض ما يطول مع التوقف
     ['punch', 'glare'].forEach(k => { const p = this[k]; if (p && (p.t += dt) >= p.life) this[k] = null; });

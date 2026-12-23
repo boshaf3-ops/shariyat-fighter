@@ -87,6 +87,8 @@ class Renderer {
     if (spr.kind === 'tools') { const b = BB['@tools_sheet'].bb[spr.cell], i = spr.cell; const org = [(i % 4) * 384, Math.floor(i / 4) * 256]; this.crop('img/fx/tools_sheet.png', [b[0] + org[0], b[1] + org[1], b[2] + org[0], b[3] + org[1]], x, y, spr.w, face, rot, false); }
     else if (spr.kind === 'cells') { const meta = BB[spr.key], c = Math.floor(t * spr.rate) % spr.n, b = meta.bb[c]; if (!b) return; const org = [(c % 4) * 384, Math.floor(c / 4) * 256]; this.crop(spr.src, [b[0] + org[0], b[1] + org[1], b[2] + org[0], b[3] + org[1]], x, y, spr.w, face, 0, true); }
     else if (spr.kind === 'dwave') this.drawDWave(p, x, y, spr);
+    else if (spr.kind === 'syringe') this.drawSyringe(x, y, spr.w, face, Math.sin(t * 26) * 0.05);
+    else if (spr.kind === 'pencils') this.drawPencils(x, y, face, spr.seed, t);
     else if (spr.kind === 'img') {
       const im = img(spr.src); let w = spr.w;
       if (spr.grow) w *= spr.grow[0] + (spr.grow[1] - spr.grow[0]) * Math.min(1, Math.abs(p.x - p.x0) / spr.grow[2]);
@@ -217,6 +219,7 @@ class Renderer {
     // الخطوط الخلفية للمقاتلين: اللي يهاجم يترسم فوق
     const order = m.f.slice().sort((a, b) => (a.state === 'attack' ? 1 : 0) - (b.state === 'attack' ? 1 : 0) || a.slot - b.slot);
     order.forEach(f => this.drawFighter(m, f, cam));
+    m.ents.forEach(e => { if (e.type === 'planet') this.drawPlanetFly(e, e.x - cam, C.FLOOR - e.y, SH.themeOf(m.f[e.owner].id, true)); });          // الكوكب فوق المقاتلين
     // المقذوفات
     m.proj.forEach(p => {
       const X = p.x - cam, Y = C.FLOOR - p.y; if (p.tor) { this.drawTorrent(p, X, Y); return; }
@@ -320,6 +323,7 @@ class Renderer {
 
   drawEnt(m, e, cam) {
     const X = e.x - cam, Yb = C.FLOOR - (e.y || 0);
+    if (e.type === 'planet' || e.type === 'show') return;
     if (e.type === 'summon') return this.drawSummon(e, cam);
     if (e.type === 'pillar') return this.drawPillar(e, X, SH.themeOf(m.f[e.owner].id), SH.themeOf(m.f[e.owner].id, true));
     if (e.type === 'meteor') {
@@ -374,12 +378,15 @@ class Renderer {
     if (!hidePlayer) {
       const alpha = f.invuln > 0 && f.state === 'down' ? 1 : 1;
       if (f.state === 'run' || f.state === 'backdash') { for (let i = 1; i <= 3; i++) this.cell(p.key, p.fr, X - f.face * i * 26, Y + p.dy, f.face, { rot: p.rot, alpha: 0.22 / i, dx: p.dx }); }
-      const digi = SH.SPEC[f.id].digi && this.limbTip(f, a);          // ذيل ضوء للقبضة أو الرجل (بوشافع)
+      const digi = (SH.SPEC[f.id].digi || SH.SPEC[f.id].candy) && this.limbTip(f, a);          // ذيل ضوء للقبضة أو الرجل (بوشافع والقوتي)
       if (digi) this.limbFx(f, digi, X, Y + p.dy, false);
       if (a && f.state === 'attack' && a.rings) this.drawRings(X, Y + p.dy, a.rings, SH.themeOf(f.id), SH.themeOf(f.id, true), false);
+      if (a && f.state === 'attack' && a.planet) this.drawPlanetForm(a.planet, a.planet.x - cam, C.FLOOR - a.planet.y, SH.themeOf(f.id, true));          // ورا الكفين كأنه شايله
       this.cell(p.key, p.fr, X, Y, f.face, { dx: p.dx, dy: p.dy, rot: p.rot, tint, alpha });
       if (a && f.state === 'attack' && a.rings) this.drawRings(X, Y + p.dy, a.rings, SH.themeOf(f.id), SH.themeOf(f.id, true), true);
       if (digi) this.limbFx(f, digi, X, Y + p.dy, true);
+      if (a && f.state === 'attack' && a.cart) this.drawCart(a.cart, a.cart.x - cam, SH.themeOf(f.id));
+      if (a && f.state === 'attack' && a.held) this.drawSyringe(a.held.x - cam, C.FLOOR - a.held.y, 150 * a.held.k, f.face, a.held.rot);
     }
     // طبقة المؤثر المتزامنة (للحركات القريبة فقط؛ المقذوفات كائنات مستقلة)
     if (a && f.state === 'attack' && a.kind === 'special' && (spec.layer ? (a.frame >= spec.layer[0] && a.frame <= spec.layer[1]) : (spec.hits || spec.special === 'grab' || spec.special === 'bite'))) {

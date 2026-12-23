@@ -50,7 +50,8 @@ window.SH = window.SH || {};
     mk('29', 'سيد ربيع', 'Sayed Rabie', '#ffe3a1', 'ai', 0.88),
     mk('30', 'مروان', 'Marwan', '#e06a6a', 'ammar', 0.88),
     mk('31', 'خالد السيد', 'Khalid Al-Sayed', '#4fb7ff', 'gale', 0.78),
-    mk('32', 'بوشافع', 'Bu Shafi', '#7a6bff', 'ammar', 0.78)
+    mk('32', 'بوشافع', 'Bu Shafi', '#7a6bff', 'ammar', 0.78),
+    mk('33', 'القوتي', 'Al-Qouti', '#ff5fb0', 'osama', 0.9)
   ];
   SH.byId = {}; SH.CHARS.forEach(c => SH.byId[c.id] = c);
   SH.STAGE_DY = { pillar_hall: 26 };     // نزول المقاتلين (بكسل) على أرضية الساحة
@@ -222,6 +223,13 @@ window.SH = window.SH || {};
     // يصعد فوق حلقتين تلفّان عكس بعض، يضغط الشاشة، وتطلع ثلاثة أعمدة طاقة تحت الخصم (cols: [البعد عن الخصم، التأخير بالثانية])
     super: { name: 'الاختراق الكمّي', special: 'quantum', dmg: [11, 11, 14], up: 4, press: 7, lift: 135, cols: [[-105, 0.42], [105, 0.68], [0, 0.98]], reach: 138, inv: [2, 14], ai: 900, slow: { 2: 1.3, 3: 1.4, 5: 1.5, 6: 1.6, 7: 2, 8: 4, 9: 4.5, 10: 5, 11: 5, 12: 5, 13: 4, 14: 1.6 } }
   };
+  SP['33'] = {
+    candy: true,     // ضرباته العادية تطلع حلاوة ونجوم، ومعها ذيل وردي للقبضة والرجل
+    // عربة الأدوات تطلع قدامه، يسحب الإبرة ويرميها (الضربة الأولى)، ووراها دفعتين أقلام ملونة من العربة (volley: [الفريم، الضرر، النوع])
+    combo: { name: 'عربة الأدوات والإبرة', special: 'cart', dmg: [9, 5, 5], cart: [2, 13], cx: 96, volley: [[8, 'syringe', 1500, 0], [10, 'pencils', 1700, 16], [11, 'pencils', 1700, -12]], ai: 720, slow: { 3: 1.2, 4: 1.4, 5: 2.3, 6: 1.8, 7: 1.4, 8: 1.4, 9: 1.5, 10: 1.4, 11: 1.4, 12: 1.1 }, art: ['img/fx/33_cart.png', 'img/fx/33_syringe.png'] },
+    // يرفع يده ويتجمع كوكب الحلاوة قطعة قطعة (form)، يرميه على الخصم، يلف عليه وينفجر، وبعده ألعاب نارية
+    super: { name: 'كوكب بون بون', special: 'planet', dmg: [8, 8, 20], form: [3, 8], toss: 10, song: 'bon_song', speed: 1150, r: 122, inv: [2, 12], ai: 900, slow: { 2: 1.4, 3: 3, 4: 6, 5: 7, 6: 7, 7: 7, 8: 8, 9: 3.4, 10: 1.6, 11: 1.8, 12: 1.6 }, art: ['img/fx/33_planet.png'] }
+  };
   /* كومبو رشيد الإضافي: ✕ ثم □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه */
   SP['11'].combo2 = { name: 'فزعنا النائم', sheet: 'hug', special: 'hug', bites: [6, 7, 8], biteDmg: 4, dmg: 14, slow: { 5: 1.5, 6: 2, 7: 2, 8: 2, 9: 1.3, 12: 1.4 } };
   SH.SPEC = SP;
@@ -245,7 +253,8 @@ window.SH = window.SH || {};
     '25': [['ray', '#cfe0ff'], ['zap', '#b7d4ff']],   '26': [['zap', '#ff3b3b'], ['wave', '#ff5a5a']],
     '27': [['zap', '#8fa8ff'], ['zap', '#6f8cff']],   '28': [['fire', '#c98a4a'], ['dark', '#8a3cff']],
     '29': [['ray', '#ffe3a1'], ['fire', '#ffcf5a']],  '30': [['fire', '#ffb02e'], ['zap', '#ff3b3b']],
-    '31': [['zap', '#4fb7ff'], ['fire', '#ff8a2e']],  '32': [['zap', '#3f8cff'], ['zap', '#9a55ff']]
+    '31': [['zap', '#4fb7ff'], ['fire', '#ff8a2e']],  '32': [['zap', '#3f8cff'], ['zap', '#9a55ff']],
+    '33': [['ray', '#3fd0ee'], ['ray', '#ff4fae']]
   };
   const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('');
   const themes = {};

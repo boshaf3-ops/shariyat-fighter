@@ -3,7 +3,7 @@
 'use strict';
 const C = SH.C, $ = id => document.getElementById(id), A = window.SHAudio;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحمري', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي', '18': 'غريب', '19': 'أ. الحمادي', '20': 'بابا جابر', '21': 'السليطي', '22': 'سلمان', '23': 'جاسم', '24': 'أبو حمزة', '25': 'ياسين', '26': 'علي رمضان', '27': 'عبدالستار', '28': 'نضال', '29': 'سيد ربيع', '30': 'مروان', '31': 'خالد السيد', '32': 'بوشافع' };
+const SHORT = { '01': 'مشعل', '02': 'د. عامر', '03': 'الحمري', '04': 'سرور', '05': 'البردولي', '06': 'إبليس', '07': 'الحسيني', '08': 'هنو', '09': 'عبدالقادر', '10': 'عدنان', '11': 'رشيد', '12': 'جدي', '13': 'إبراهيم', '14': 'صالح نور', '15': 'بوجيري', '16': 'موسى', '17': 'الحمادي', '18': 'غريب', '19': 'أ. الحمادي', '20': 'بابا جابر', '21': 'السليطي', '22': 'سلمان', '23': 'جاسم', '24': 'أبو حمزة', '25': 'ياسين', '26': 'علي رمضان', '27': 'عبدالستار', '28': 'نضال', '29': 'سيد ربيع', '30': 'مروان', '31': 'خالد السيد', '32': 'بوشافع', '33': 'القوتي' };
 const cv = $('cv'), R = new SH.Renderer(cv), cvTop = $('cvTop'), R2 = new SH.Renderer(cvTop);
 const G = SH.game = { screen: 'title', mode: 'single', picks: [null, null], stage: null, match: null, playing: false, paused: false, intro: null, trainStage: 'primary_religious_institute', diff: localStorage.getItem('shariyat.diff') || 'normal' };
 
@@ -71,6 +71,7 @@ function handleEvents(m, quiet) {
       case 'land': A.play('land'); break;
       case 'dash': A.play('whiff'); break;
       case 'sfx': A.play(e.s); break;
+      case 'sfxstop': A.stop(e.s); break;
       case 'shout': speak(e.text); break;
       case 'noenergy': A.play('noenergy'); break;
       case 'super': A.play('super'); break;                       // لقطة الوجه واسم الضربة يرسمها js/power.js
@@ -315,7 +316,7 @@ function startMatch() {
 }
 function restartMatch() { togglePause(true); startMatch(); }
 function quitToMenu() {
-  G.playing = false; G.match = null; G.paused = false; G.intro = null; stack.length = 0; $('touch').hidden = true;
+  A.stop(); G.playing = false; G.match = null; G.paused = false; G.intro = null; stack.length = 0; $('touch').hidden = true;
   ['banner', 'flashOv'].forEach(n => { const el = $(n); if (el) el.classList.remove('show'); });
   prevHeld[0] = {}; prevHeld[1] = {};
   show('title'); A.music('title'); startAttract(); enterTitlePage();
@@ -324,7 +325,7 @@ $('pauseBtn').addEventListener('click', e => { e.currentTarget.blur(); A.unlock(
 function resetTraining() { const m = G.match; if (!m) return; m.f[0].reset(480, 1); m.f[1].reset(1184, -1); m.proj.length = 0; m.ents.length = 0; m.f.forEach(f => f.energy = 100); }
 function togglePause(force) {
   if (!G.playing) return; const to = force === true ? false : !G.paused; G.paused = to;
-  if (to) { show('pause'); $('hud').hidden = false; } else { show('fight'); $('hud').hidden = false; }
+  if (to) { A.stop(); show('pause'); $('hud').hidden = false; } else { show('fight'); $('hud').hidden = false; }
 }
 function updatePips(m) { for (let s = 0; s < 2; s++) { const el = $('pips' + (s + 1)); el.innerHTML = ''; for (let i = 0; i < m.winsNeeded; i++) { const d = document.createElement('i'); if (i < m.score[s]) d.className = 'on'; el.appendChild(d); } } }
 let lastScore = '';
