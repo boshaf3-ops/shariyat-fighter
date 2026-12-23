@@ -85,7 +85,7 @@ class Match {
     return true;
   }
   jump(f, dir) {
-    if (this.busy(f) || f.air) return false;
+    if (this.busy(f) || f.air || (f.state === 'jump' && f.jumpT < 13 / 16)) return false;      // بدا النطة: أي ضغطة مكررة ما ترجعه لبدايتها
     return this.leap(f, dir, 0);
   }
   leap(f, dir, t0) {

@@ -137,7 +137,7 @@ function pollPads() {
   });
 }
 addEventListener('keydown', e => {
-  if (e.repeat) { if (G.playing) e.preventDefault(); return; }
+  if (e.repeat) { if (G.playing) { keys.add(e.code); e.preventDefault(); } return; }      // الزر لسا مضغوط: لو الصفحة فقدت التركيز لحظة يرجع يشتغل بدون ما تشيل إصبعك
   keys.add(e.code);
   if (G.screen === 'title' && !G.intro && G.ready && !$('pressAny').hidden) { startIntro(); return; }
   if (G.screen === 'title' && !G.ready) { G.pendingStart = true; return; }
@@ -155,7 +155,7 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 // الضغطات القصيرة بين خطوتين
 (function () {
-  const wrap = e => { if (!G.playing) return; for (let s = 0; s < 2; s++) { const map = (KEYMAP[G.mode === 'duo' ? 'duo' : 'single'])[s]; if (!map) continue; if (map.l.includes(e.code)) pend[s].l = 1; if (map.k.includes(e.code) || map.k2.includes(e.code)) pend[s].k = 1; if (map.s.includes(e.code)) pend[s].s = 1; if (map.up.includes(e.code)) pend[s].up = 1; } };
+  const wrap = e => { if (!G.playing) return; for (let s = 0; s < 2; s++) { const map = (KEYMAP[G.mode === 'duo' ? 'duo' : 'single'])[s]; if (!map) continue; if (map.l.includes(e.code)) pend[s].l = 1; if (map.k.includes(e.code) || map.k2.includes(e.code)) pend[s].k = 1; if (map.s.includes(e.code)) pend[s].s = 1; if (map.up.includes(e.code) && !e.repeat) pend[s].up = 1; } };
   addEventListener('keydown', wrap);
 })();
 document.addEventListener('pointerdown', () => { if (A) A.unlock(); });
