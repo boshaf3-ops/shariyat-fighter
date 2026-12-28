@@ -25,13 +25,13 @@ function show(name, push) {
 function back() { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { A.play('back'); goBack(); }));
 function goBack() {
-  if (G.mode === 'cup') { if (G.screen === 'select') { if (!CUP.selBack()) { toTitle(); CUP.menu(); } return; } if (G.screen === 'count') { toTitle(); CUP.menu(); return; } if (G.screen === 'side') { CUP.sideBack(); return; } if (G.screen === 'cup') { CUP.quit(); return; } if (G.screen === 'champ') { quitToMenu(); return; } }
+  if (G.mode === 'cup') { if (G.screen === 'select') { if (!CUP.selBack()) { toTitle(); CUP.menu(); } return; } if (G.screen === 'count') { toTitle(); titleMenu('tCupG'); return; } if (G.screen === 'side') { CUP.sideBack(); return; } if (G.screen === 'cup') { CUP.quit(); return; } if (G.screen === 'champ') { quitToMenu(); return; } }
   if (G.screen === 'select') { if (sel.step === 1) { sel.step = 0; G.picks[0] = null; renderSel(); return; } show('title'); titleMenu('tMode'); stack.length = 0; return; }
   if (G.screen === 'stage') { show('select'); sel.step = 1; G.picks[1] = null; renderSel(); return; }
   if (G.screen === 'settings' || G.screen === 'moves' || G.screen === 'help') { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); if (p === 'pause') $('hud').hidden = false; return; }
 }
 function toTitle() { show('title'); stack.length = 0; if (!G.burst) enterTitlePage(); A.music('title'); }
-function titleMenu(id) { ['tMenu', 'tMode', 'tCup'].forEach(n => $(n).hidden = n !== id); }
+function titleMenu(id) { ['tMenu', 'tMode', 'tCup', 'tCupG'].forEach(n => $(n).hidden = n !== id); }
 
 /* ---------- التحميل ---------- */
 function loadProg(done, total) { $('loadFill').style.width = (done / total * 100) + '%'; $('loadTxt').textContent = 'جاري التحميل… ' + Math.round(done / total * 100) + '%'; }
@@ -240,7 +240,10 @@ document.addEventListener('click', e => {
     case 'cup': CUP.menu(); break;
     case 'cupback': titleMenu('tMode'); break;
     case 'cupsolo': CUP.solo(); break;
-    case 'cupgroup': CUP.group(); break;
+    case 'cupgroup': titleMenu('tCupG'); break;
+    case 'cupfull': CUP.group('group'); break;
+    case 'cuppriv': CUP.group('private'); break;
+    case 'cupgback': CUP.menu(); break;
     case 'cupresume': CUP.resume(); break;
     case 'single': case 'duo': G.mode = act; startSelect(); break;
     case 'training': G.mode = 'training'; startSelect(); break;
@@ -389,7 +392,7 @@ function updateHud(m) {
     // الدم 3 طبقات فوق بعض: يخلص الأخضر يبان الأصفر تحته، وبعده الأحمر وهو الأخير
     const hp = $('hp' + n), gh = $('hpghost' + n), box = hp.parentNode, lay = Math.max(1, Math.ceil(f.hp / C.LAYER)), w = (f.hp - (lay - 1) * C.LAYER) / C.LAYER * 100 + '%', key = m.round + ':' + lay;
     if (box.dataset.k !== key) {
-      const down = +box.dataset.l > lay && box.dataset.k.split(':')[0] === String(m.round); box.dataset.k = key; box.dataset.l = lay;
+      const down = +box.dataset.l > lay && (box.dataset.k || '').split(':')[0] === String(m.round); box.dataset.k = key; box.dataset.l = lay;
       hp.style.transition = gh.style.transition = 'none'; hp.style.width = w; gh.style.width = down ? '100%' : w; void box.offsetWidth; hp.style.transition = gh.style.transition = '';
       box.classList.remove('brk'); if (down) { void box.offsetWidth; box.classList.add('brk'); }
     }
@@ -517,7 +520,7 @@ function buildHelp() {
     <li>5 ضربات عادية متتالية تطيّح الخصم. الضربة المصدودة ما تطيّح. الجولة 99 ثانية وأفضل من 3.</li>
     <li><b>رشيد</b> عنده كومبو ثاني «فزعنا النائم»: ✕ وبعدها □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه (يفشل لو الخصم بعيد أو في الهواء).</li>
     <li>ضربة هوائية: اقفز واضغط بوكس أو رفسة وأنت فوق (مرة وحدة بالقفزة).</li>
-    <li><b>الدوري (كأس مقاتلي المعهد)</b>: كل المقاتلين يدخلون القرعة، واللي يخسر يطلع. <b>فردي</b> تلعب بمقاتل واحد، و<b>جماعي</b> تختار كم لاعب يلعب بيد التحكم. لو تقابلوا لاعبين تطلع شاشة «اختر جهتك»: اليد الأولى حمراء والثانية زرقاء.</li>
+    <li><b>الدوري (كأس مقاتلي المعهد)</b>: قرعة عشوائية، واللي يخسر يطلع. <b>فردي</b> تلعب بمقاتل واحد ضد الكمبيوتر. <b>جماعي</b> فيه <b>دوري كامل</b> يدخله كل المقاتلين والكمبيوتر يكمّل العدد، و<b>دوري خاص</b> يقتصر على اللاعبين اللي تختارونهم. لو تقابلوا لاعبين تطلع شاشة «اختر جهتك»: اليد الأولى حمراء والثانية زرقاء.</li>
     <li>القوائم تمشي بيد التحكم أو بالأسهم: ✕ موافق، ○ رجوع.</li>
     <li>Esc أو P إيقاف مؤقت. في التدريب R لإعادة المواقع.</li>
     <li>يد التحكم: ✕ ○ = رفسة، □ = بوكس، △ = سوبر، Options = إيقاف.</li>

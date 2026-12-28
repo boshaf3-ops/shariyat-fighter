@@ -212,7 +212,7 @@ h2, h3, p { margin: 0; }
 button:focus { outline: none; } .navon button:focus, .navon input:focus { outline: 5px solid #fff; outline-offset: 3px; filter: brightness(1.12); }
 
 /* ---------- الدوري ---------- */
-#tMode .big, #tCup .big { padding: 7px 14px; line-height: 1.35; } .two { display: flex; gap: 14px; direction: rtl; } .two .big { width: 292px; } #s-title.burst #tMode, #s-title.burst #tCup { bottom: 20px; gap: 11px; }
+#tMode .big, #tCup .big, #tCupG .big { padding: 7px 14px; line-height: 1.35; } .two { display: flex; gap: 14px; direction: rtl; } .two .big { width: 292px; } #s-title.burst #tMode, #s-title.burst #tCup, #s-title.burst #tCupG { bottom: 20px; gap: 11px; }
 #tMode .cupbtn, #tCup .res { width: 598px; } .cupbtn { position: relative; } .cupbtn img { position: absolute; right: 60px; top: 50%; height: 88px; transform: translateY(-52%); filter: drop-shadow(0 4px 5px rgba(0,0,0,.45)); }
 .big.res { background: linear-gradient(#22a84c, #0c5222); color: var(--y1); border-color: var(--y2); text-shadow: none; box-shadow: 0 6px 0 #052d12; font-size: 26px; } .big.res small { color: #d6f5dc; }
 svg.gp { display: block; } .red svg.gp { color: #f0262b; } .blue svg.gp { color: #1f78ff; }
@@ -220,7 +220,7 @@ svg.gp { display: block; } .red svg.gp { color: #f0262b; } .blue svg.gp { color:
 /* العدد */
 .cntbox { flex: 1; display: flex; align-items: center; justify-content: center; gap: 70px; direction: ltr; }
 .cside { width: 250px; text-align: center; display: flex; flex-direction: column; align-items: center; } .cside svg { width: 190px; height: 133px; color: var(--y2); }
-.cside b { font-size: 76px; font-weight: 1000; line-height: 1.1; color: var(--y1); } .cside span { font-size: 26px; font-weight: 800; } .cside.cpu b { color: #8fe6a6; }
+.cside b { font-size: 76px; font-weight: 1000; line-height: 1.1; color: var(--y1); } .cside span { font-size: 26px; font-weight: 800; } .cside.cpu b { color: #8fe6a6; } .cside[hidden] { display: none; } .cside.mch img { height: 133px; filter: drop-shadow(0 0 16px rgba(255,214,60,.4)); }
 .cntmid { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .cntmid strong { width: 300px; height: 232px; display: flex; align-items: center; justify-content: center; font-size: 190px; font-weight: 1000; line-height: 1; color: var(--y1); text-shadow: 0 8px 0 #6a4a00; background: rgba(0,0,0,.38); border: 5px solid var(--y2); border-radius: 30px; font-variant-numeric: tabular-nums; }
 .cntmid strong.up { animation: cup1 .16s ease-out; } .cntmid strong.dn { animation: cdn1 .16s ease-out; } @keyframes cup1 { from { text-shadow: 0 60px 0 rgba(255,225,77,.25); transform: translateY(-7px); } } @keyframes cdn1 { from { transform: translateY(7px); } }
@@ -244,7 +244,7 @@ svg.gp { display: block; } .red svg.gp { color: #f0262b; } .blue svg.gp { color:
 #cupTop h2 { position: absolute; left: 0; right: 0; text-align: center; font-size: 36px; pointer-events: none; } #cupTop .sm { padding: 4px 16px; z-index: 1; } #cupKind { font-size: 20px; font-weight: 800; color: #d6f5dc; }
 #bracket, #bkSlots, #bkLines { position: absolute; inset: 0; } #bkLines path { fill: none; stroke: #2f8a4b; stroke-width: 2; } #bkLines path.on { stroke: var(--y1); stroke-width: 3; }
 #bkCup { position: absolute; left: 522px; top: 84px; width: 236px; filter: drop-shadow(0 0 34px rgba(255,214,60,.45)); }
-#bkSlots u { position: absolute; top: 66px; text-decoration: none; text-align: center; font-size: 15px; font-weight: 900; line-height: 22px; color: #a5e9b6; white-space: nowrap; direction: rtl; } #bkSlots u.fin { left: 540px; width: 200px; top: 402px; font-size: 26px; line-height: 40px; color: var(--y1); }
+#bkSlots u { position: absolute; top: 66px; text-decoration: none; text-align: center; font-size: 15px; font-weight: 900; line-height: 22px; color: #a5e9b6; white-space: nowrap; direction: rtl; } #bkSlots u.fw { font-size: 20px; line-height: 28px; } #bkSlots u.fin { left: 540px; width: 200px; top: 402px; font-size: 26px; line-height: 40px; color: var(--y1); }
 .ck { position: absolute; display: flex; align-items: center; gap: 5px; border-radius: 8px; overflow: hidden; background: linear-gradient(#0f5b26, #0a3f19); border: 1.5px solid #2f9a50; padding-right: 5px; }
 .ck.r { flex-direction: row-reverse; padding: 0 0 0 5px; } .ck img { height: 100%; flex: none; object-fit: cover; image-rendering: pixelated; background: #05260f; }
 .ck span { flex: 1; font-weight: 800; white-space: nowrap; text-align: left; direction: rtl; color: #f4ffe9; } .ck.r span { text-align: right; } .ck i { font-style: normal; font-weight: 1000; font-size: 15px; color: var(--y1); } .ck.lg i { font-size: 20px; }

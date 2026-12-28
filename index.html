@@ -10,7 +10,7 @@
 <title>المعهد فايتر | ALMAHAD FIGHTER</title>
 <meta name="apple-mobile-web-app-title" content="المعهد فايتر">
 <meta name="application-name" content="المعهد فايتر">
-<link rel="stylesheet" href="css/style.css?v=38">
+<link rel="stylesheet" href="css/style.css?v=39">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -73,9 +73,13 @@
       <div class="row"><button class="sm" data-act="tback">↩ رجوع</button></div>
     </div>
     <div class="tpanel" id="tCup" hidden>
-      <div class="two"><button class="big" data-act="cupsolo">فردي<small>مقاتل واحد لك والباقي كمبيوتر</small></button><button class="big" data-act="cupgroup">جماعي<small>تختار كم لاعب يلعب</small></button></div>
+      <div class="two"><button class="big" data-act="cupsolo">فردي<small>مقاتل واحد لك والباقي كمبيوتر</small></button><button class="big" data-act="cupgroup">جماعي<small>أكثر من لاعب على كأس واحد</small></button></div>
       <button class="big res" data-act="cupresume" id="cupResume" hidden>كمّل الدوري السابق<small></small></button>
       <div class="row"><button class="sm" data-act="cupback">↩ رجوع</button></div>
+    </div>
+    <div class="tpanel" id="tCupG" hidden>
+      <div class="two"><button class="big" data-act="cupfull">دوري كامل<small>كل المقاتلين، والباقي كمبيوتر</small></button><button class="big" data-act="cuppriv">دوري خاص<small>بس اللاعبين اللي تختارهم</small></button></div>
+      <div class="row"><button class="sm" data-act="cupgback">↩ رجوع</button></div>
     </div>
   </section>
   <canvas id="cvTop" width="1280" height="720"></canvas>
@@ -92,11 +96,12 @@
 
   <!-- ===== الدوري: عدد اللاعبين، الجدول، اختيار الجهة، التتويج ===== -->
   <section class="screen" id="s-count" hidden>
-    <header><h2>كم لاعب بيلعب؟</h2><button class="sm back" data-back>↩ رجوع</button></header>
+    <header><h2 id="cntTitle">كم لاعب بيلعب؟</h2><button class="sm back" data-back>↩ رجوع</button></header>
     <div class="cntbox">
       <div class="cside hum"><svg class="gp" viewBox="0 0 200 140"><use href="#gp"/></svg><b id="cntH"></b><span>بيد التحكم</span></div>
       <div class="cntmid"><button class="arr" id="cntUp" aria-label="زيادة">▲</button><strong id="cntN"></strong><button class="arr" id="cntDn" aria-label="تنقيص">▼</button></div>
-      <div class="cside cpu"><svg class="pc" viewBox="0 0 200 140"><use href="#pc"/></svg><b id="cntC"></b><span>كمبيوتر</span></div>
+      <div class="cside mch" id="cntM" hidden><img src="img/cup/cup.webp" alt=""><b></b><span></span></div>
+      <div class="cside cpu" id="cntCpu"><svg class="pc" viewBox="0 0 200 140"><use href="#pc"/></svg><b id="cntC"></b><span>كمبيوتر</span></div>
     </div>
     <p id="cntTxt"></p>
     <button class="primary" id="cntGo">التالي</button>
@@ -186,15 +191,15 @@
   </div>
 </div>
 </div>
-<script src="js/bb.js?v=38"></script>
-<script src="js/sfx.js?v=38"></script>
-<script src="js/data.js?v=38"></script>
-<script src="js/engine.js?v=38"></script>
-<script src="js/render.js?v=38"></script>
-<script src="js/power.js?v=38"></script>
-<script src="js/audio.js?v=38"></script>
-<script src="js/cup.js?v=38"></script>
-<script src="js/cupui.js?v=38"></script>
-<script src="js/game.js?v=38"></script>
+<script src="js/bb.js?v=39"></script>
+<script src="js/sfx.js?v=39"></script>
+<script src="js/data.js?v=39"></script>
+<script src="js/engine.js?v=39"></script>
+<script src="js/render.js?v=39"></script>
+<script src="js/power.js?v=39"></script>
+<script src="js/audio.js?v=39"></script>
+<script src="js/cup.js?v=39"></script>
+<script src="js/cupui.js?v=39"></script>
+<script src="js/game.js?v=39"></script>
 </body>
 </html>

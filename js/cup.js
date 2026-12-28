@@ -5,7 +5,7 @@ const shuffle = (a, rand) => { a = a.slice(); for (let i = a.length - 1; i > 0; 
 const NAMES = { 1: 'النهائي', 2: 'نصف النهائي', 4: 'ربع النهائي', 8: 'دور الـ16', 16: 'دور الـ32', 32: 'دور الـ64' };
 const mk = (a, b) => ({ a: a || null, b: b || null, w: null, s: null });
 const Cup = SH.Cup = {
-  /* كل المقاتلين يدخلون. إذا عددهم مو 32 (أو 16، 64) الزايدين يلعبون دور تمهيدي على آخر الأماكن */
+  /* ids: اللي يدخلون القرعة (الدوري الكامل = كل المقاتلين، والخاص = اللاعبين المختارين بس). إذا عددهم مو 32 (أو 16، 64) الزايدين يلعبون دور تمهيدي على آخر الأماكن */
   create(ids, humans, kind, rand) {
     rand = rand || Math.random; const n = ids.length; let size = 2; while (size * 2 <= n) size *= 2;
     const extra = n - size, deck = shuffle(ids, rand), slots = [], pre = [];
@@ -19,7 +19,7 @@ const Cup = SH.Cup = {
     return { v: 1, kind, humans: humans.slice(), size, pre, rounds, champ: null };
   },
   round(c, r) { return r < 0 ? c.pre : c.rounds[r]; },
-  name(c, r) { return r < 0 ? 'الدور التمهيدي' : NAMES[c.rounds[r].length]; },
+  name(c, r) { return r < 0 ? (c.kind === 'private' ? 'الدور الأول' : 'الدور التمهيدي') : NAMES[c.rounds[r].length]; },
   /* المباراة القادمة بالترتيب: {r, i, m} أو null إذا خلص الدوري */
   next(c) {
     for (let r = c.pre.length ? -1 : 0; r < c.rounds.length; r++) { const L = Cup.round(c, r), i = L.findIndex(m => !m.w); if (i >= 0) return { r, i, m: L[i] }; }
@@ -39,7 +39,7 @@ const Cup = SH.Cup = {
   aliveHumans(c) { return c.humans.filter(id => Cup.alive(c, id)); },
   /* آخر دور وصله المقاتل */
   reached(c, id) { let k = -1; c.rounds.forEach((L, r) => { if (L.some(m => m.a === id || m.b === id)) k = r; }); return k; },
-  valid(c) { try { return c && c.v === 1 && c.rounds.length > 1 && c.humans.every(id => SH.byId[id]) && c.pre.concat(...c.rounds).every(m => (!m.a || SH.byId[m.a]) && (!m.b || SH.byId[m.b])); } catch (e) { return false; } },
+  valid(c) { try { return c && c.v === 1 && c.rounds.length > 0 && c.humans.every(id => SH.byId[id]) && c.pre.concat(...c.rounds).every(m => (!m.a || SH.byId[m.a]) && (!m.b || SH.byId[m.b])); } catch (e) { return false; } },
   /* مباراة كمبيوتر ضد كمبيوتر: نفس محرك اللعبة ونفس الذكاء، بس بدون رسم */
   sim(a, b, diff, seed) {
     let k = (seed || 1) % 2147483646 + 1; const rand = () => (k = (k * 16807) % 2147483647) / 2147483647;
