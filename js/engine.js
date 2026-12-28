@@ -42,7 +42,7 @@ class Match {
     this.now = 0; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.cut = null; this.dim = 0; this.punch = null; this.glare = null; this.lvl = 0; this.th = null; this.cam = (C.WORLD - C.W) / 2;
     this.ai = [{ t: 0, hold: 0, guard: 0, plan: null }, { t: 0, hold: 0, guard: 0, plan: null }];
     this.phase = 'ready'; this.pt = 0; this.timer = this.roundTime; this.superBy = -1; this.superName = '';
-    this.noAI = !!o.noAI; this.noRevive = !!o.noRevive; this.stage = o.stage || 'primary_religious_institute';
+    this.noAI = !!o.noAI; this.noRevive = !!o.noRevive; this.lastLeft = o.lastMax == null ? Infinity : o.lastMax; this.stage = o.stage || 'primary_religious_institute';
     this.startRound();
   }
   emit(n, d) { this.ev.push(Object.assign({}, d || {}, { n })); }
@@ -169,10 +169,10 @@ class Match {
     else { tgt.state = 'hit'; tgt.t = 0; tgt.stun = r.stun || 0.3; tgt.vx = dir * (r.push || 24) * 5; tgt.y = Math.max(0, tgt.y); tgt.vy = 0; tgt.hurtT = 0; }
     return true;
   }
-  lastStandOK(f, o) { return !!(SH.SPEC[f.id] && SH.SPEC[f.id].last) && (this.phase === 'fight' || this.training) && o && o.hp > 0; }
+  lastStandOK(f, o) { return this.lastLeft > 0 && !!(SH.SPEC[f.id] && SH.SPEC[f.id].last) && (this.phase === 'fight' || this.training) && o && o.hp > 0; }
   // الشيخ صالح نور: لما يوصل للهزيمة يطلق ضربة شاملة تغطي الشاشة وتقضي على الخصم مهما كانت صحته
   lastStand(f, att) {
-    f.hp = 1; f.lastRound = this.round; f.energy = 100;
+    f.hp = 1; f.lastRound = this.round; f.energy = 100; this.lastLeft--;      // بالكأس مرة وحدة بالمباراة، وبالباقي بدون حد
     f.state = 'idle'; f.stun = 0; f.y = 0; f.vy = 0; f.vx = 0; f.chain = 0; f.hits = 0; f.guard = false; f.held = null; f.buffer = null; f.pending = null; f.action = null; f.burn = 0; f.hot = 0; f.zap = 0; f.invuln = 6;
     if (att && att.state === 'attack') { att.state = 'idle'; att.action = null; att.vx = 0; }
     this.ents.forEach(e => { if (e.song) this.emit('sfxstop', { s: e.song }); });

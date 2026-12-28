@@ -13,11 +13,11 @@ addEventListener('resize', fit); fit();
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 
 /* ---------- الشاشات ---------- */
-const SCREENS = ['title', 'select', 'stage', 'vs', 'result', 'pause', 'moves', 'help', 'settings'];
+const SCREENS = ['title', 'select', 'stage', 'vs', 'result', 'pause', 'moves', 'help', 'settings', 'count', 'cup', 'side', 'champ'];
 const stack = [];
 function show(name, push) {
   if (push) stack.push(G.screen);
-  G.screen = name;
+  G.screen = name; G.navLock = performance.now() + 450;      // ضغطات المباراة ما تتعدى على أزرار الشاشة الجديدة
   SCREENS.forEach(n => { const el = $('s-' + n); if (el) el.hidden = n !== name; });
   $('hud').hidden = !(G.playing && (name === 'fight' || name === 'pause'));
   if (name === 'pause') $('hud').hidden = false;
@@ -25,11 +25,13 @@ function show(name, push) {
 function back() { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { A.play('back'); goBack(); }));
 function goBack() {
+  if (G.mode === 'cup') { if (G.screen === 'select') { if (!CUP.selBack()) { toTitle(); CUP.menu(); } return; } if (G.screen === 'count') { toTitle(); CUP.menu(); return; } if (G.screen === 'side') { CUP.sideBack(); return; } if (G.screen === 'cup') { CUP.quit(); return; } if (G.screen === 'champ') { quitToMenu(); return; } }
   if (G.screen === 'select') { if (sel.step === 1) { sel.step = 0; G.picks[0] = null; renderSel(); return; } show('title'); titleMenu('tMode'); stack.length = 0; return; }
   if (G.screen === 'stage') { show('select'); sel.step = 1; G.picks[1] = null; renderSel(); return; }
   if (G.screen === 'settings' || G.screen === 'moves' || G.screen === 'help') { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); if (p === 'pause') $('hud').hidden = false; return; }
 }
-function titleMenu(id) { ['tMenu', 'tMode'].forEach(n => $(n).hidden = n !== id); }
+function toTitle() { show('title'); stack.length = 0; if (!G.burst) enterTitlePage(); A.music('title'); }
+function titleMenu(id) { ['tMenu', 'tMode', 'tCup'].forEach(n => $(n).hidden = n !== id); }
 
 /* ---------- التحميل ---------- */
 function loadProg(done, total) { $('loadFill').style.width = (done / total * 100) + '%'; $('loadTxt').textContent = 'جاري التحميل… ' + Math.round(done / total * 100) + '%'; }
@@ -106,13 +108,18 @@ const keys = new Set();
 const pads = [{ h: {}, e: {} }, { h: {}, e: {} }];
 const pend = [{}, {}];     // ضغطات تنتظر الخطوة القادمة (للأزرار بس تتنظف بعد ما تنقرأ)
 const touchHeld = { left: 0, right: 0, up: 0, down: 0, lean: 0, l: 0, k: 0, s: 0 };
+/* مين يتحكم بكل مقاتل: {map أزرار الكيبورد، pads أي يد، touch اللمس}. بالكأس يتحدد من شاشة اختيار الجهة */
+function ctlOf(slot) {
+  if (G.mode === 'cup') return (G.cupCtl || [])[slot] || null;
+  const duo = G.mode === 'duo'; return slot && !duo ? null : { map: KEYMAP[duo ? 'duo' : 'single'][slot], pads: [slot], touch: slot === 0 };
+}
 function heldOf(slot) {
-  const map = (KEYMAP[G.mode === 'duo' ? 'duo' : 'single'])[slot] || KEYMAP.single[0];
+  const ctl = ctlOf(slot), map = ctl.map;
   const h = {}; const any = list => list.some(k => keys.has(k));
   h.left = any(map.left) ? 1 : 0; h.right = any(map.right) ? 1 : 0; h.up = any(map.up) ? 1 : 0; h.down = any(map.down) ? 1 : 0;
   h.l = any(map.l) ? 1 : 0; h.k = (any(map.k) || any(map.k2)) ? 1 : 0; h.s = any(map.s) ? 1 : 0;
-  const pad = pads[slot]; if (pad && pad.h) { for (const k of ['left', 'right', 'up', 'down', 'l', 'k', 's']) if (pad.h[k]) h[k] = 1; h.lean = pad.h.lean || 0; h.analog = pad.h.analog; }
-  if (slot === 0 && isTouch) { for (const k of ['left', 'right', 'up', 'down', 'l', 'k', 's']) if (touchHeld[k]) h[k] = 1; if (touchHeld.lean) { h.lean = touchHeld.lean; h.analog = 1; } }
+  ctl.pads.forEach(i => { const pad = pads[i]; if (!pad.h) return; for (const k of ['left', 'right', 'up', 'down', 'l', 'k', 's']) if (pad.h[k]) h[k] = 1; if (pad.h.lean) h.lean = pad.h.lean; if (pad.h.analog) h.analog = pad.h.analog; });
+  if (ctl.touch && isTouch) { for (const k of ['left', 'right', 'up', 'down', 'l', 'k', 's']) if (touchHeld[k]) h[k] = 1; if (touchHeld.lean) { h.lean = touchHeld.lean; h.analog = 1; } }
   return h;
 }
 const prevHeld = [{}, {}];
@@ -127,16 +134,48 @@ function readInput(slot) {
 function pollPads() {
   const gps = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
   pads.forEach((pd, i) => {
-    const g = gps[i], wasUp = pd.h && pd.h.up; pd.h = {}; if (!g) return;
+    const g = gps[i], wasUp = pd.h && pd.h.up; pd.h = {}; pd.on = !!g; if (!g) return;
     const b = n => g.buttons[n] && g.buttons[n].pressed, ax = g.axes[0] || 0, ay = g.axes[1] || 0;
     const h = {};
     h.left = b(14) || ax < -0.4; h.right = b(15) || ax > 0.4; h.up = b(12) || ay < (wasUp ? -0.35 : -0.6); h.down = b(13) || ay > 0.6;
     h.k = b(0) || b(1); h.l = b(2); h.s = b(3);
     if (Math.abs(ax) > 0.15 && !b(14) && !b(15)) { h.lean = Math.sign(ax); h.analog = 1; }
     pd.h = h;
+    if (!G.playing || G.paused) padNav(pd, i, h, b); else pd.nav = { ok: 1, back: 1, start: 1 };
     if (b(9) && !pd.start) { pd.start = true; if (G.playing) togglePause(); } if (!b(9)) pd.start = false;
   });
 }
+
+/* ---------- التنقل بالقوائم باليد أو بالأسهم ---------- */
+const NAV = ['title', 'result', 'pause', 'moves', 'help', 'settings', 'count', 'cup', 'champ'];
+function padNav(pd, i, h, b) {          // اتجاهات مع تكرار لو ضليت ضاغط، و✕ موافق، و○ رجوع
+  const n = pd.nav || (pd.nav = {}), now = performance.now();
+  for (const d of ['left', 'right', 'up', 'down']) { if (!h[d]) { n[d] = 0; continue; } if (!n[d] || now > n[d]) { n[d] = now + (n[d] ? 110 : 360); menuCmd(d, i); } }
+  [['ok', b(0)], ['back', b(1)], ['start', b(9)]].forEach(([k, on]) => { if (on && !n[k]) { n[k] = 1; if (!(k === 'start' && G.playing)) menuCmd(k === 'start' ? 'ok' : k, i); } else if (!on) n[k] = 0; });
+}
+const CMDKEY = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', ok: 'Enter', back: 'Escape' };
+function menuCmd(cmd, pad) {
+  if (!G.ready) return; if (G.intro) { if (cmd === 'ok') skipIntro(); return; }
+  if (G.screen === 'title' && !$('pressAny').hidden) { startIntro(); return; }
+  if (cmd === 'ok' && performance.now() < G.navLock) return; document.body.classList.add('navon');
+  if (G.screen === 'select') selKey({ code: CMDKEY[cmd] }); else if (G.screen === 'stage') stageKey({ code: CMDKEY[cmd] }); else if (G.screen === 'side') CUP.sidePad(pad, cmd);
+  else if (NAV.includes(G.screen)) {
+    if (cmd === 'back') { if (G.screen === 'pause') togglePause(); else if (G.screen === 'title') { const b = navItems().find(b => /back$/.test(b.dataset.act || '')); if (b) b.click(); } else { A.play('back'); goBack(); } }
+    else if (cmd === 'ok') { const L = navItems(), a = document.activeElement; if (L.includes(a)) a.click(); else navFocus(null); }
+    else navMove(cmd);
+  }
+}
+const navItems = () => [...$('s-' + G.screen).querySelectorAll('button, input[type=range]')].filter(b => b.offsetParent && !b.disabled && !b.closest('[hidden]'));
+function navFocus(b) { const L = navItems(); b = b && L.includes(b) ? b : L.find(x => x.matches('.big, .primary, .menu button')) || L[0]; if (b) b.focus(); }
+function navMove(dir) {
+  document.body.classList.add('navon'); const L = navItems(), a = document.activeElement; if (!L.includes(a)) { navFocus(null); return; }
+  if (G.screen === 'count' && (dir === 'up' || dir === 'down')) { CUP.count(dir === 'up' ? 1 : -1); return; }
+  if (a.type === 'range' && (dir === 'left' || dir === 'right')) { a.value = +a.value + (dir === 'right' ? 1 : -1) * (getComputedStyle(a).direction === 'rtl' ? -1 : 1); a.dispatchEvent(new Event('input')); return; }
+  const c = r => [r.left + r.width / 2, r.top + r.height / 2], [x, y] = c(a.getBoundingClientRect()); let best = null, bs = 1e9;
+  L.forEach(b => { if (b === a) return; const [bx, by] = c(b.getBoundingClientRect()), dx = bx - x, dy = by - y, al = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy, cr = Math.abs(dir === 'left' || dir === 'right' ? dy : dx); if (al < 4) return; const s = al + cr * 2.2; if (s < bs) { bs = s; best = b; } });
+  if (best) { best.focus(); A.play('move'); }
+}
+['pointerdown', 'pointermove'].forEach(n => addEventListener(n, () => document.body.classList.remove('navon')));
 addEventListener('keydown', e => {
   if (e.repeat) { if (G.playing) { keys.add(e.code); e.preventDefault(); } return; }      // الزر لسا مضغوط: لو الصفحة فقدت التركيز لحظة يرجع يشتغل بدون ما تشيل إصبعك
   keys.add(e.code);
@@ -145,6 +184,8 @@ addEventListener('keydown', e => {
   if (G.intro) { skipIntro(); return; }
   if (G.screen === 'select') { selKey(e); }
   else if (G.screen === 'stage') { stageKey(e); }
+  else if (G.screen === 'side') { CUP.sideKey(e); }
+  else if ((!G.playing || G.paused) && NAV.includes(G.screen) && /^Arrow/.test(e.code) && !(document.activeElement.type === 'range' && /Left|Right/.test(e.code))) navMove(e.code.slice(5).toLowerCase());
   else if (G.playing) {
     if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
     if (e.code === 'KeyR' && G.mode === 'training') resetTraining();
@@ -156,7 +197,7 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 // الضغطات القصيرة بين خطوتين
 (function () {
-  const wrap = e => { if (!G.playing) return; for (let s = 0; s < 2; s++) { const map = (KEYMAP[G.mode === 'duo' ? 'duo' : 'single'])[s]; if (!map) continue; if (map.l.includes(e.code)) pend[s].l = 1; if (map.k.includes(e.code) || map.k2.includes(e.code)) pend[s].k = 1; if (map.s.includes(e.code)) pend[s].s = 1; if (map.up.includes(e.code) && !e.repeat) pend[s].up = 1; } };
+  const wrap = e => { if (!G.playing) return; for (let s = 0; s < 2; s++) { const ctl = ctlOf(s); if (!ctl) continue; const map = ctl.map; if (map.l.includes(e.code)) pend[s].l = 1; if (map.k.includes(e.code) || map.k2.includes(e.code)) pend[s].k = 1; if (map.s.includes(e.code)) pend[s].s = 1; if (map.up.includes(e.code) && !e.repeat) pend[s].up = 1; } };
   addEventListener('keydown', wrap);
 })();
 document.addEventListener('pointerdown', () => { if (A) A.unlock(); });
@@ -196,6 +237,11 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'new': titleMenu('tMode'); break;
     case 'tback': titleMenu('tMenu'); break;
+    case 'cup': CUP.menu(); break;
+    case 'cupback': titleMenu('tMode'); break;
+    case 'cupsolo': CUP.solo(); break;
+    case 'cupgroup': CUP.group(); break;
+    case 'cupresume': CUP.resume(); break;
     case 'single': case 'duo': G.mode = act; startSelect(); break;
     case 'training': G.mode = 'training'; startSelect(); break;
     case 'help': buildHelp(); show('help', true); break;
@@ -204,7 +250,7 @@ document.addEventListener('click', e => {
     case 'resume': togglePause(); break;
     case 'restart': restartMatch(); break;
     case 'moves': buildMoves(); show('moves', true); break;
-    case 'quit': quitToMenu(); break;
+    case 'quit': if (G.mode === 'cup' && CUP.cup) { leaveMatch(); CUP.open(); } else quitToMenu(); break;
   }
 });
 function fullscreen() { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
@@ -219,12 +265,13 @@ function startSelect() {
   const r = document.createElement('button'); r.className = 'tile rnd'; r.dataset.i = RND; r.textContent = '؟'; g.appendChild(r);
   g.querySelectorAll('.tile').forEach(t => {
     t.addEventListener('mouseenter', () => { if (!isTouch) { sel.cur = +t.dataset.i; renderSel(); } });
-    t.addEventListener('click', () => { const i = +t.dataset.i; if (!isTouch || sel.cur === i) { sel.cur = i; confirmSel(); } else { sel.cur = i; renderSel(); A.play('move'); } });
+    t.addEventListener('click', () => { const i = +t.dataset.i; if (!isTouch || sel.cur === i) { sel.cur = i; confirmSel('tile'); } else { sel.cur = i; renderSel(); A.play('move'); } });
   });
   show('select', false); stack.length = 0; stack.push('title'); renderSel();
 }
 const pv = { L: { id: null, t: 0 }, R: { id: null, t: 0 } };
 function renderSel() {
+  const cupm = G.mode === 'cup'; $('s-select').classList.toggle('cup', cupm); $('cupPicks').hidden = $('prevR').hidden = false; $('cupPicks').hidden = !cupm; $('selGo').classList.remove('hot');
   const duo = G.mode === 'duo', tr = G.mode === 'training';
   $('selTitle').textContent = sel.step === 0 ? (duo ? 'اللاعب الأول: اختر مقاتلك' : 'اختر مقاتلك') : (duo ? 'اللاعب الثاني: اختر مقاتلك' : tr ? 'اختر الخصم' : 'اختر خصمك');
   $('charGrid').querySelectorAll('.tile').forEach(t => { const i = +t.dataset.i; t.classList.toggle('cur', i === sel.cur); t.classList.toggle('p1', G.picks[0] === (SH.CHARS[i] && SH.CHARS[i].id)); });
@@ -240,19 +287,20 @@ function renderSel() {
   const p2label = duo ? 'P2' : 'CPU';
   if (sel.step === 0) { setSide('L', hov, 'P1', sel.cur === RND); setSide('R', null, p2label, false); }
   else { setSide('L', G.picks[0], 'P1', false); setSide('R', hov, p2label, sel.cur === RND); }
-  $('selGo').textContent = 'اختيار';
+  $('selGo').textContent = 'اختيار'; if (cupm) CUP.picks();
 }
 function selKey(e) {
   const c = e.code; let i = sel.cur;
   if (['ArrowRight', 'KeyD'].includes(c)) i = (i + 1) % N_TILES; else if (['ArrowLeft', 'KeyA'].includes(c)) i = (i + N_TILES - 1) % N_TILES;
   else if (['ArrowDown', 'KeyS'].includes(c)) i = i === RND ? RND % SEL_COLS : Math.min(i + SEL_COLS, RND); else if (['ArrowUp', 'KeyW'].includes(c)) i = i === RND ? RND - SEL_COLS : i - SEL_COLS >= 0 ? i - SEL_COLS : RND;
-  else if (['Enter', 'Space', 'KeyJ', 'KeyZ', 'KeyL', 'KeyF', 'KeyH'].includes(c)) { confirmSel(); return; }
+  else if (['Enter', 'Space', 'KeyJ', 'KeyZ', 'KeyL', 'KeyF', 'KeyH'].includes(c)) { confirmSel('key'); return; }
   else if (c === 'Escape' || c === 'Backspace') { A.play('back'); goBack(); return; }
   else return;
   sel.cur = i; A.play('move'); renderSel();
 }
-$('selGo').addEventListener('click', () => confirmSel());
-function confirmSel() {
+$('selGo').addEventListener('click', () => confirmSel('btn'));
+function confirmSel(src) {
+  if (G.mode === 'cup') { CUP.confirm(sel.cur < RND ? SH.CHARS[sel.cur].id : null, src); return; }
   A.play('select');
   const id = sel.cur < RND ? SH.CHARS[sel.cur].id : SH.CHARS[Math.floor(Math.random() * RND)].id;
   if (sel.step === 0) { G.picks[0] = id; sel.step = 1; sel.cur = Math.min(sel.cur, RND - 1); renderSel(); return; }
@@ -288,7 +336,7 @@ async function startVS() {
   [[sides[0], a], [sides[1], b]].forEach(([el, c]) => { el.querySelector('b').textContent = c.ar; el.querySelector('i').textContent = c.en; });
   pv.L.id = a.id; pv.R.id = b.id; pv.vs = true;
   $('s-vs').querySelector('.vsbg.l').src = 'img/portrait/' + a.id + '_vs.webp'; $('s-vs').querySelector('.vsbg.r').src = 'img/portrait/' + b.id + '_vs.webp';
-  $('vsStage').textContent = SH.STAGES.find(s => s.id === G.stage).ar; $('vsLoad').textContent = 'جاري التحميل…';
+  $('vsStage').textContent = (G.mode === 'cup' ? G.cupRound + ' ، ' : '') + SH.STAGES.find(s => s.id === G.stage).ar; $('vsLoad').textContent = 'جاري التحميل…';
   const paths = SH.pathsFor(a.id).concat(SH.pathsFor(b.id), SH.COMMON, [SH.stageImg(G.stage).src, 'img/portrait/' + a.id + '_vs.webp', 'img/portrait/' + b.id + '_vs.webp']);
   const t0 = performance.now();
   await SH.preload(paths, (d, t) => { $('vsLoad').textContent = 'جاري التحميل… ' + Math.round(d / t * 100) + '%'; });
@@ -301,22 +349,26 @@ const musicPool = ['round1', 'round1b', 'round1c', 'round1d', 'round2', 'round2b
 function startMatch() {
   const mode = G.mode, tr = mode === 'training';
   G.intro = null; stack.length = 0;
-  const m = new SH.Match({ p1: { id: G.picks[0], human: true }, p2: { id: G.picks[1], human: mode === 'duo' }, stage: G.stage, training: tr, difficulty: G.diff });
+  const cc = mode === 'cup' ? G.cupCtl : null;
+  const m = new SH.Match({ p1: { id: G.picks[0], human: cc ? !!cc[0] : true }, p2: { id: G.picks[1], human: cc ? !!cc[1] : mode === 'duo' }, stage: G.stage, training: tr, difficulty: G.diff, lastMax: cc ? SH.Cup.LAST : null });
   SH.warmPower && SH.warmPower(G.picks); G.picks.forEach((id, i) => SH.warmCut(id, i));
   m.stage = G.stage; G.match = m; G.playing = true; G.paused = false;
   const [c1, c2] = G.picks.map(id => SH.byId[id]);
   $('face1').src = SH.face(c1.id); $('face2').src = SH.face(c2.id); $('name1').textContent = c1.ar; $('name2').textContent = c2.ar;
   $('tag1').textContent = 'P1'; $('tag2').textContent = mode === 'duo' ? 'P2' : 'CPU';
+  [0, 1].forEach(i => { const t = $('tag' + (i + 1)), c = cc && cc[i]; if (cc) t.textContent = c ? c.tag : 'CPU'; t.style.background = c && c.col || ''; t.style.color = c && c.col ? '#fff' : ''; });
+  document.querySelector('#pauseMenu [data-act="restart"]').hidden = !!cc; document.querySelector('#pauseMenu [data-act="quit"] b').textContent = cc ? 'الخروج من المباراة' : 'القائمة الرئيسية';
   $('trainInfo').hidden = !tr; $('timer').hidden = tr; $('hud').hidden = false;
   $('touch').hidden = !isTouch;
   updatePips(m); show('fight');
   $('banner').classList.remove('show');
-  A.music(tr ? 'select' : musicPool[Math.floor(Math.random() * musicPool.length)]);
+  A.music(tr ? 'select' : cc && CUP.cup && CUP.cup.rounds[CUP.cup.rounds.length - 1][0].b && CUP.cup.rounds[CUP.cup.rounds.length - 1][0].a ? 'boss_final1' : musicPool[Math.floor(Math.random() * musicPool.length)]);
   prevHeld[0] = {}; prevHeld[1] = {};
 }
 function restartMatch() { togglePause(true); startMatch(); }
+function leaveMatch() { A.stop(); G.playing = false; G.match = null; G.paused = false; G.intro = null; stack.length = 0; $('touch').hidden = true; }
 function quitToMenu() {
-  A.stop(); G.playing = false; G.match = null; G.paused = false; G.intro = null; stack.length = 0; $('touch').hidden = true;
+  leaveMatch();
   ['banner', 'flashOv'].forEach(n => { const el = $(n); if (el) el.classList.remove('show'); });
   prevHeld[0] = {}; prevHeld[1] = {};
   show('title'); A.music('title'); startAttract(); enterTitlePage();
@@ -350,6 +402,12 @@ function updateHud(m) {
 }
 function showResult(w) {
   G.playing = false; G.resWinner = w; $('touch').hidden = true;
+  if (G.mode === 'cup') {
+    const r = CUP.result(w, G.match.score); if (!r) return; const c = SH.byId[r.id]; show('result');
+    $('resTag').textContent = r.tag; $('resName').textContent = c.ar; $('resSub').textContent = r.sub;
+    const menu = $('resMenu'); menu.innerHTML = '<button>كمّل الدوري</button>'; menu.firstChild.addEventListener('click', () => { A.play('select'); CUP.open(); }); navFocus(null);
+    A.music('result'); A.play(r.win ? 'you_win' : 'you_lose'); pv.res = { id: c.id, t: 0 }; return;
+  }
   const c = SH.byId[G.picks[w]]; show('result');
   const single = G.mode === 'single', human = w === 0;
   $('resTag').textContent = G.mode === 'duo' ? 'فاز اللاعب ' + (w + 1) : (human ? 'مبروك! فزت' : 'خسرت المباراة');
@@ -459,6 +517,8 @@ function buildHelp() {
     <li>5 ضربات عادية متتالية تطيّح الخصم. الضربة المصدودة ما تطيّح. الجولة 99 ثانية وأفضل من 3.</li>
     <li><b>رشيد</b> عنده كومبو ثاني «فزعنا النائم»: ✕ وبعدها □ — يمسك الخصم ويحضنه ويعضه في رقبته ثم يرميه (يفشل لو الخصم بعيد أو في الهواء).</li>
     <li>ضربة هوائية: اقفز واضغط بوكس أو رفسة وأنت فوق (مرة وحدة بالقفزة).</li>
+    <li><b>الدوري (كأس مقاتلي المعهد)</b>: كل المقاتلين يدخلون القرعة، واللي يخسر يطلع. <b>فردي</b> تلعب بمقاتل واحد، و<b>جماعي</b> تختار كم لاعب يلعب بيد التحكم. لو تقابلوا لاعبين تطلع شاشة «اختر جهتك»: اليد الأولى حمراء والثانية زرقاء.</li>
+    <li>القوائم تمشي بيد التحكم أو بالأسهم: ✕ موافق، ○ رجوع.</li>
     <li>Esc أو P إيقاف مؤقت. في التدريب R لإعادة المواقع.</li>
     <li>يد التحكم: ✕ ○ = رفسة، □ = بوكس، △ = سوبر، Options = إيقاف.</li>
     <li>الجوال: عصا التحكم يسار والأزرار يمين، والأفضل بالعرض.</li>
@@ -498,13 +558,13 @@ let last = performance.now(), acc = 0, T = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
-  pollPads();
+  pollPads(); CUP.frame(dt);
   if (G.topDirty && !(G.attract && (G.screen === 'title' || G.intro) && !G.playing)) { R2.ctx.clearRect(0, 0, C.W, C.H); G.topDirty = false; }
   if (G.playing && !G.paused && G.match) {
     acc += dt; const m = G.match; let n = 0;
     while (acc >= 1 / 60 && n < 5) {
       acc -= 1 / 60; n++;
-      const inputs = [readInput(0), G.mode === 'duo' ? readInput(1) : null];
+      const inputs = [0, 1].map(s => ctlOf(s) ? readInput(s) : null);
       m.step(1 / 60, inputs); handleEvents(m);
     }
     if (n === 5) acc = 0;
@@ -536,6 +596,7 @@ function frame(now) {
   }
 }
 if (A) { /* الصوت جاهز بعد أول لمسة */ }
+const CUP = G.CUP = SH.CupUI({ G, $, A, SHORT, show, titleMenu, startVS, isTouch, KEYMAP, pads, renderSel, startSelect, sel, navFocus, toTitle, quitToMenu });
 boot();
 requestAnimationFrame(frame);
 })(window.SH);

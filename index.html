@@ -10,9 +10,25 @@
 <title>المعهد فايتر | ALMAHAD FIGHTER</title>
 <meta name="apple-mobile-web-app-title" content="المعهد فايتر">
 <meta name="application-name" content="المعهد فايتر">
-<link rel="stylesheet" href="css/style.css?v=36">
+<link rel="stylesheet" href="css/style.css?v=37">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="gpS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
+  <radialGradient id="gpK" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#5b6470"/><stop offset=".6" stop-color="#23282f"/><stop offset="1" stop-color="#0b0d10"/></radialGradient>
+  <symbol id="gp" viewBox="0 0 200 140">
+    <path d="M44 22q8-10 26-9l6 5H42zM156 22q-8-10-26-9l-6 5h34z" fill="#14181d"/>
+    <path id="gpB" d="M52 18h96c22 0 32 12 38 36 6 23 10 46 9 60-1 13-10 19-19 16-10-3-16-14-24-27-5-8-10-11-20-11H68c-10 0-15 3-20 11-8 13-14 24-24 27-9 3-18-3-19-16-1-14 3-37 9-60 6-24 16-36 38-36z" fill="currentColor"/>
+    <path d="M52 18h96c22 0 32 12 38 36 6 23 10 46 9 60-1 13-10 19-19 16-10-3-16-14-24-27-5-8-10-11-20-11H68c-10 0-15 3-20 11-8 13-14 24-24 27-9 3-18-3-19-16-1-14 3-37 9-60 6-24 16-36 38-36z" fill="url(#gpS)" stroke="#fff" stroke-opacity=".55" stroke-width="2.5"/>
+    <rect x="76" y="24" width="48" height="26" rx="6" fill="#10141a" stroke="#fff" stroke-opacity=".25"/>
+    <path d="M44 34h12v10h10v12H56v10H44V56H34V44h10z" fill="url(#gpK)" stroke="#000" stroke-opacity=".5"/>
+    <circle cx="74" cy="76" r="15" fill="url(#gpK)" stroke="#000" stroke-width="2"/><circle cx="74" cy="75" r="9" fill="#39414b"/>
+    <circle cx="126" cy="76" r="15" fill="url(#gpK)" stroke="#000" stroke-width="2"/><circle cx="126" cy="75" r="9" fill="#39414b"/>
+    <g fill="#15191f" stroke="#fff" stroke-opacity=".3"><circle cx="150" cy="34" r="8.5"/><circle cx="150" cy="66" r="8.5"/><circle cx="134" cy="50" r="8.5"/><circle cx="166" cy="50" r="8.5"/></g>
+    <g fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M150 29.5l4.4 7.4h-8.8z" stroke="#58e08a"/><path d="M146.6 62.6l6.8 6.8m0-6.8l-6.8 6.8" stroke="#8fc3ff"/><rect x="130.4" y="46.4" width="7.2" height="7.2" stroke="#ff9ad5"/><circle cx="166" cy="50" r="4" stroke="#ff7b7b"/></g>
+  </symbol>
+  <symbol id="pc" viewBox="0 0 200 140"><rect x="38" y="12" width="124" height="84" rx="10" fill="#1c6a31" stroke="#8fe6a6" stroke-width="5"/><rect x="50" y="24" width="100" height="60" rx="4" fill="#04200c"/><circle cx="82" cy="50" r="7" fill="#8fe6a6"/><circle cx="118" cy="50" r="7" fill="#8fe6a6"/><path d="M80 68h40" stroke="#8fe6a6" stroke-width="5" stroke-linecap="round"/><path d="M88 96h24l4 20H84z" fill="#14802d"/><rect x="62" y="114" width="76" height="12" rx="6" fill="#8fe6a6"/></symbol>
+</defs></svg>
 <div id="wrap">
 <div id="app">
   <canvas id="cv" width="1280" height="720"></canvas>
@@ -52,9 +68,14 @@
       </div>
     </div>
     <div class="tpanel" id="tMode" hidden>
-      <button class="big" data-act="single">لعب فردي<small>أنت ضد الكمبيوتر</small></button>
-      <button class="big" data-act="duo">لعب ثنائي<small>لشخصين</small></button>
+      <div class="two"><button class="big" data-act="single">لعب فردي<small>أنت ضد الكمبيوتر</small></button><button class="big" data-act="duo">لعب ثنائي<small>لشخصين</small></button></div>
+      <button class="big cupbtn" data-act="cup"><img src="img/cup/cup.webp" alt="">دوري<small>كأس مقاتلي المعهد</small></button>
       <div class="row"><button class="sm" data-act="tback">↩ رجوع</button></div>
+    </div>
+    <div class="tpanel" id="tCup" hidden>
+      <div class="two"><button class="big" data-act="cupsolo">فردي<small>مقاتل واحد لك والباقي كمبيوتر</small></button><button class="big" data-act="cupgroup">جماعي<small>تختار كم لاعب يلعب</small></button></div>
+      <button class="big res" data-act="cupresume" id="cupResume" hidden>كمّل الدوري السابق<small></small></button>
+      <div class="row"><button class="sm" data-act="cupback">↩ رجوع</button></div>
     </div>
   </section>
   <canvas id="cvTop" width="1280" height="720"></canvas>
@@ -65,7 +86,43 @@
     <div class="prev left" id="prevL"><div class="pic"><img alt=""><span class="q">؟</span><small class="who">P1</small><div class="bust"><canvas width="400" height="340"></canvas></div></div><div class="plate"><b class="nm"></b><i class="en"></i></div><p class="mv"></p></div>
     <div class="prev right" id="prevR"><div class="pic"><img alt=""><span class="q">؟</span><small class="who">P2</small><div class="bust"><canvas width="400" height="340"></canvas></div></div><div class="plate"><b class="nm"></b><i class="en"></i></div><p class="mv"></p></div>
     <div class="grid" id="charGrid"></div>
+    <div id="cupPicks" hidden><h3></h3><div class="pk"></div><button class="sm" id="pkRand">كمّل الباقي عشوائي</button></div>
     <button class="primary go" id="selGo">اختيار</button>
+  </section>
+
+  <!-- ===== الدوري: عدد اللاعبين، الجدول، اختيار الجهة، التتويج ===== -->
+  <section class="screen" id="s-count" hidden>
+    <header><h2>كم لاعب بيلعب؟</h2><button class="sm back" data-back>↩ رجوع</button></header>
+    <div class="cntbox">
+      <div class="cside hum"><svg class="gp" viewBox="0 0 200 140"><use href="#gp"/></svg><b id="cntH"></b><span>بيد التحكم</span></div>
+      <div class="cntmid"><button class="arr" id="cntUp" aria-label="زيادة">▲</button><strong id="cntN"></strong><button class="arr" id="cntDn" aria-label="تنقيص">▼</button></div>
+      <div class="cside cpu"><svg class="pc" viewBox="0 0 200 140"><use href="#pc"/></svg><b id="cntC"></b><span>كمبيوتر</span></div>
+    </div>
+    <p id="cntTxt"></p>
+    <button class="primary" id="cntGo">التالي</button>
+  </section>
+
+  <section class="screen" id="s-cup" hidden>
+    <div id="cupTop"><button class="sm" id="cupQuit">القائمة</button><h2>كأس مقاتلي المعهد</h2><span id="cupKind"></span></div>
+    <div id="bracket"><svg id="bkLines" viewBox="0 0 1280 720"></svg><img id="bkCup" src="img/cup/cup.webp" alt="كأس مقاتلي المعهد"><div id="bkSlots"></div></div>
+    <div id="cupBar"></div>
+  </section>
+
+  <section class="screen" id="s-side" hidden>
+    <img class="sbg l" alt=""><img class="sbg r" alt="">
+    <h2>اختر جهتك</h2><p id="sideRound"></p>
+    <div class="sdf l"><b></b><i></i></div><div class="sdf r"><b></b><i></i></div>
+    <div class="lane red" data-p="0"><button class="mv" data-d="-1" aria-label="يسار">◀</button><div class="ctl"><svg class="gp" viewBox="0 0 200 140"><use href="#gp"/></svg><b>اليد الحمراء</b><small></small></div><button class="mv" data-d="1" aria-label="يمين">▶</button></div>
+    <div class="lane blue" data-p="1"><button class="mv" data-d="-1" aria-label="يسار">◀</button><div class="ctl"><svg class="gp" viewBox="0 0 200 140"><use href="#gp"/></svg><b>اليد الزرقاء</b><small></small></div><button class="mv" data-d="1" aria-label="يمين">▶</button></div>
+    <p id="sideTxt"></p><button class="primary" id="sideGo">ابدأ المباراة ✕</button>
+    <button class="sm back" data-back>↩ رجوع</button>
+  </section>
+
+  <section class="screen" id="s-champ" hidden>
+    <canvas id="champCv" width="1280" height="720"></canvas>
+    <div class="champ"><small id="chTag"></small><h2 id="chName"></h2><div class="cpic"><img id="chImg" alt=""></div></div>
+    <h1 id="chCup">كأس مقاتلي المعهد</h1>
+    <nav class="menu row"><button id="chNew">دوري جديد</button><button id="chMenu">القائمة الرئيسية</button></nav>
   </section>
 
   <section class="screen" id="s-stage" hidden>
@@ -129,13 +186,15 @@
   </div>
 </div>
 </div>
-<script src="js/bb.js?v=36"></script>
-<script src="js/sfx.js?v=36"></script>
-<script src="js/data.js?v=36"></script>
-<script src="js/engine.js?v=36"></script>
-<script src="js/render.js?v=36"></script>
-<script src="js/power.js?v=36"></script>
-<script src="js/audio.js?v=36"></script>
-<script src="js/game.js?v=36"></script>
+<script src="js/bb.js?v=37"></script>
+<script src="js/sfx.js?v=37"></script>
+<script src="js/data.js?v=37"></script>
+<script src="js/engine.js?v=37"></script>
+<script src="js/render.js?v=37"></script>
+<script src="js/power.js?v=37"></script>
+<script src="js/audio.js?v=37"></script>
+<script src="js/cup.js?v=37"></script>
+<script src="js/cupui.js?v=37"></script>
+<script src="js/game.js?v=37"></script>
 </body>
 </html>
