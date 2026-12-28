@@ -42,7 +42,9 @@ class Match {
     this.now = 0; this.hitstop = 0; this.freeze = 0; this.shake = 0; this.cut = null; this.dim = 0; this.punch = null; this.glare = null; this.lvl = 0; this.th = null; this.cam = (C.WORLD - C.W) / 2;
     this.ai = [{ t: 0, hold: 0, guard: 0, plan: null }, { t: 0, hold: 0, guard: 0, plan: null }];
     this.phase = 'ready'; this.pt = 0; this.timer = this.roundTime; this.superBy = -1; this.superName = '';
-    this.noAI = !!o.noAI; this.noRevive = !!o.noRevive; this.lastLeft = o.lastMax == null ? Infinity : o.lastMax; this.stage = o.stage || 'primary_religious_institute';
+    this.noAI = !!o.noAI; this.noRevive = !!o.noRevive; 
+    // الدوري: الشيخ صالح ينهزم عادي من الكل إلا من مروان (30). برّه الدوري ما ينهزم من أحد
+    this.duel = !!o.cup && [o.p1.id, o.p2.id].sort().join() === '14,30'; this.lastOn = !o.cup || this.duel; this.stage = o.stage || 'primary_religious_institute';
     this.startRound();
   }
   emit(n, d) { this.ev.push(Object.assign({}, d || {}, { n })); }
@@ -137,8 +139,11 @@ class Match {
     const dir = Math.sign(tgt.x - att.x) || att.face;
     const blocked = this.blocking(tgt) && !r.unblockable;
     let dmg = r.dmg; if (blocked) dmg = Math.max(1, Math.round(dmg * 0.25));
-    const real = Math.min(dmg, tgt.hp); tgt.hp = Math.max(0, tgt.hp - dmg); tgt.flash = 0.10; tgt.hurtAt = this.now;
-    if (tgt.hp <= 0 && tgt.id === '14' && !r.noLast && this.lastStandOK(tgt, att)) { this.lastStand(tgt, att); return true; }   // الشيخ صالح ما ينهزم
+    const real = Math.min(dmg, tgt.hp);
+    if (this.duel && att.id === '14' && !blocked) dmg = Math.max(dmg, tgt.hp <= C.DUEL_END ? tgt.hp : Math.ceil(tgt.hp / 2));       // كل ضربة من الشيخ صالح تاكل نص دم مروان، والرابعة تقضي عليه
+    if (this.duel && att.id === '30') { att.hp = Math.max(1, att.hp - Math.ceil(real * C.DUEL_BACK)); att.flash = 0.10; att.hurtAt = this.now; }      // ومروان كل ما ضربه ينقص من دمه هو بعد شوية
+    tgt.hp = Math.max(0, tgt.hp - dmg); tgt.flash = 0.10; tgt.hurtAt = this.now;
+    if (tgt.hp <= 0 && tgt.id === '14' && !r.noLast && this.lastStandOK(tgt, att)) { this.lastStand(tgt, att); return true; }   // الشيخ صالح ما ينهزم (إلا بالدوري من غير مروان)
     if (!(r.special && this.lvl === 2 || att.action && att.action.name === 'super')) this.charge(att, real * C.EN_HIT);       // ضربات السوبر نفسه ما تشحن
     this.charge(tgt, Math.min(real, 40) * C.EN_HURT);
     const hy = r.hy != null ? r.hy : (tgt.y + (tgt.h * 0.62));
@@ -169,10 +174,10 @@ class Match {
     else { tgt.state = 'hit'; tgt.t = 0; tgt.stun = r.stun || 0.3; tgt.vx = dir * (r.push || 24) * 5; tgt.y = Math.max(0, tgt.y); tgt.vy = 0; tgt.hurtT = 0; }
     return true;
   }
-  lastStandOK(f, o) { return this.lastLeft > 0 && !!(SH.SPEC[f.id] && SH.SPEC[f.id].last) && (this.phase === 'fight' || this.training) && o && o.hp > 0; }
+  lastStandOK(f, o) { return this.lastOn && !!(SH.SPEC[f.id] && SH.SPEC[f.id].last) && (this.phase === 'fight' || this.training) && o && o.hp > 0; }
   // الشيخ صالح نور: لما يوصل للهزيمة يطلق ضربة شاملة تغطي الشاشة وتقضي على الخصم مهما كانت صحته
   lastStand(f, att) {
-    f.hp = 1; f.lastRound = this.round; f.energy = 100; this.lastLeft--;      // بالكأس مرة وحدة بالمباراة، وبالباقي بدون حد
+    f.hp = 1; f.lastRound = this.round; f.energy = 100;
     f.state = 'idle'; f.stun = 0; f.y = 0; f.vy = 0; f.vx = 0; f.chain = 0; f.hits = 0; f.guard = false; f.held = null; f.buffer = null; f.pending = null; f.action = null; f.burn = 0; f.hot = 0; f.zap = 0; f.invuln = 6;
     if (att && att.state === 'attack') { att.state = 'idle'; att.action = null; att.vx = 0; }
     this.ents.forEach(e => { if (e.song) this.emit('sfxstop', { s: e.song }); });

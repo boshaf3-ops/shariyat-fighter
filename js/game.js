@@ -350,7 +350,7 @@ function startMatch() {
   const mode = G.mode, tr = mode === 'training';
   G.intro = null; stack.length = 0;
   const cc = mode === 'cup' ? G.cupCtl : null;
-  const m = new SH.Match({ p1: { id: G.picks[0], human: cc ? !!cc[0] : true }, p2: { id: G.picks[1], human: cc ? !!cc[1] : mode === 'duo' }, stage: G.stage, training: tr, difficulty: G.diff, lastMax: cc ? SH.Cup.LAST : null });
+  const m = new SH.Match({ p1: { id: G.picks[0], human: cc ? !!cc[0] : true }, p2: { id: G.picks[1], human: cc ? !!cc[1] : mode === 'duo' }, stage: G.stage, training: tr, difficulty: G.diff, cup: !!cc });
   SH.warmPower && SH.warmPower(G.picks); G.picks.forEach((id, i) => SH.warmCut(id, i));
   m.stage = G.stage; G.match = m; G.playing = true; G.paused = false;
   const [c1, c2] = G.picks.map(id => SH.byId[id]);

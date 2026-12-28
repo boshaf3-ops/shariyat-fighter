@@ -5,7 +5,6 @@ const shuffle = (a, rand) => { a = a.slice(); for (let i = a.length - 1; i > 0; 
 const NAMES = { 1: 'النهائي', 2: 'نصف النهائي', 4: 'ربع النهائي', 8: 'دور الـ16', 16: 'دور الـ32', 32: 'دور الـ64' };
 const mk = (a, b) => ({ a: a || null, b: b || null, w: null, s: null });
 const Cup = SH.Cup = {
-  LAST: 1,      // الشيخ صالح: بالكأس له وقفة أخيرة وحدة بالمباراة، عشان الكأس ما يكون محسوم له من البداية
   /* كل المقاتلين يدخلون. إذا عددهم مو 32 (أو 16، 64) الزايدين يلعبون دور تمهيدي على آخر الأماكن */
   create(ids, humans, kind, rand) {
     rand = rand || Math.random; const n = ids.length; let size = 2; while (size * 2 <= n) size *= 2;
@@ -42,9 +41,9 @@ const Cup = SH.Cup = {
   reached(c, id) { let k = -1; c.rounds.forEach((L, r) => { if (L.some(m => m.a === id || m.b === id)) k = r; }); return k; },
   valid(c) { try { return c && c.v === 1 && c.rounds.length > 1 && c.humans.every(id => SH.byId[id]) && c.pre.concat(...c.rounds).every(m => (!m.a || SH.byId[m.a]) && (!m.b || SH.byId[m.b])); } catch (e) { return false; } },
   /* مباراة كمبيوتر ضد كمبيوتر: نفس محرك اللعبة ونفس الذكاء، بس بدون رسم */
-  sim(a, b, diff, seed, lastMax) {
+  sim(a, b, diff, seed) {
     let k = (seed || 1) % 2147483646 + 1; const rand = () => (k = (k * 16807) % 2147483647) / 2147483647;
-    const m = new SH.Match({ p1: { id: a, human: false }, p2: { id: b, human: false }, difficulty: diff, lastMax: lastMax == null ? Cup.LAST : lastMax, rand });
+    const m = new SH.Match({ p1: { id: a, human: false }, p2: { id: b, human: false }, difficulty: diff, cup: true, rand });
     let n = 0; while (m.phase !== 'over' && n < 60 * 700) { m.step(1 / 60, []); m.ev.length = 0; n++; }
     const w = m.score[0] === m.score[1] ? (m.f[0].hp >= m.f[1].hp ? 0 : 1) : m.score[0] > m.score[1] ? 0 : 1;
     return { w: w ? b : a, s: m.score.slice(), n };
