@@ -13,7 +13,7 @@ addEventListener('resize', fit); fit();
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 
 /* ---------- الشاشات ---------- */
-const SCREENS = ['title', 'select', 'stage', 'vs', 'result', 'pause', 'moves', 'help', 'settings', 'count', 'cup', 'side', 'champ'];
+const SCREENS = ['title', 'select', 'stage', 'vs', 'result', 'pause', 'moves', 'help', 'settings', 'count', 'cup', 'side', 'champ', 'phone'];
 const stack = [];
 function show(name, push) {
   if (push) stack.push(G.screen);
@@ -25,13 +25,14 @@ function show(name, push) {
 function back() { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); }
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { A.play('back'); goBack(); }));
 function goBack() {
+  if (G.screen === 'phone') { PHU.back(); return; }
   if (G.mode === 'cup') { if (G.screen === 'select') { if (!CUP.selBack()) { toTitle(); CUP.menu(); } return; } if (G.screen === 'count') { toTitle(); titleMenu('tCupG'); return; } if (G.screen === 'side') { CUP.sideBack(); return; } if (G.screen === 'cup') { CUP.quit(); return; } if (G.screen === 'champ') { quitToMenu(); return; } }
-  if (G.screen === 'select') { if (sel.step === 1) { sel.step = 0; G.picks[0] = null; renderSel(); return; } show('title'); titleMenu('tMode'); stack.length = 0; return; }
+  if (G.screen === 'select') { if (sel.step === 1) { sel.step = 0; G.picks[0] = null; renderSel(); return; } show('title'); titleMenu(G.mode === 'duo' ? 'tDuo' : 'tMode'); stack.length = 0; return; }
   if (G.screen === 'stage') { show('select'); sel.step = 1; G.picks[1] = null; renderSel(); return; }
   if (G.screen === 'settings' || G.screen === 'moves' || G.screen === 'help') { const p = stack.pop() || 'title'; show(p); if (p === 'title') titleMenu('tMenu'); if (p === 'pause') $('hud').hidden = false; return; }
 }
 function toTitle() { show('title'); stack.length = 0; if (!G.burst) enterTitlePage(); A.music('title'); }
-function titleMenu(id) { ['tMenu', 'tMode', 'tCup', 'tCupG'].forEach(n => $(n).hidden = n !== id); }
+function titleMenu(id) { ['tMenu', 'tMode', 'tDuo', 'tCup', 'tCupG'].forEach(n => $(n).hidden = n !== id); }
 
 /* ---------- التحميل ---------- */
 function loadProg(done, total) { $('loadFill').style.width = (done / total * 100) + '%'; $('loadTxt').textContent = 'جاري التحميل… ' + Math.round(done / total * 100) + '%'; }
@@ -123,6 +124,26 @@ function heldOf(slot) {
   return h;
 }
 const prevHeld = [{}, {}];
+/* ---------- الجوالات: كل خطوة لعب تقرأ تغيير واحد بالترتيب ---------- */
+const PH = SH.Phone, slotOf = i => [0, 1].find(s => { const c = ctlOf(s); return c && c.pads.includes(i); });
+function stepPhones() { pads.forEach((pd, i) => { if (pd.phone && PH.has(i)) pd.h = PH.shift(i).h; }); }
+function phoneTurn(i, cmd) {          // بالثنائي كل جوال يختار مقاتله هو، وشاشة الربط ما تبدأ إلا والاثنين متصلين
+  if (G.screen === 'select' && G.mode === 'duo' && pads[0].on && pads[1].on) return i === sel.step;
+  return !(G.screen === 'phone' && cmd === 'ok' && PH.count() < PH.N);
+}
+function phoneInfo(i) {               // اللي ينكتب على شاشة الجوال
+  if (G.playing && G.match) {
+    const s = slotOf(i); if (s === undefined) return { m: 'هذي المباراة للاعب الأول بس' }; const c = SH.byId[G.picks[s]], sp = SH.SPEC[c.id], mv = [['□ ثم ✕', sp.combo.name]];
+    if (sp.combo2) mv.push(['✕ ثم □', sp.combo2.name]); mv.push(['△', sp.super.name]); return { m: G.paused ? 'إيقاف مؤقت' : '', id: c.id, n: c.ar, face: SH.face(c.id).replace(/^img\//, ''), mv };
+  }
+  if (G.screen === 'select') return { m: G.mode === 'duo' && pads[0].on && pads[1].on && i !== sel.step ? 'انتظر، ' + PH.WHO[sel.step] + ' يختار' : 'اختر مقاتلك: ✕ موافق، ○ رجوع' };
+  return { m: G.screen === 'side' ? 'حرّك العصا لجهة مقاتلك' : 'متصل. ✕ موافق، ○ رجوع' };
+}
+let phT = 0;
+function framePhones(dt) {
+  if (isTouch && G.playing) $('touch').hidden = PH.count() > 0;
+  if ((phT += dt) < 0.15) return; phT = 0; pads.forEach((pd, i) => { if (PH.has(i)) PH.tell(i, phoneInfo(i)); });
+}
 function readInput(slot) {
   const h = heldOf(slot), p = prevHeld[slot], pe = pend[slot];
   const inp = { left: h.left, right: h.right, up: h.up, down: h.down, lean: h.lean || 0, analog: h.analog || 0, pl: 0, pk: 0, ps: 0, pup: 0, pleft: 0, pright: 0, run: 0 };
@@ -132,9 +153,14 @@ function readInput(slot) {
   return inp;
 }
 function pollPads() {
-  const gps = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+  const gps = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : []; let n = 0;
   pads.forEach((pd, i) => {
-    const g = gps[i], wasUp = pd.h && pd.h.up; pd.h = {}; pd.on = !!g; if (!g) return;
+    const ph = pd.phone = PH.has(i), g = ph ? null : gps[n++], wasUp = pd.h && pd.h.up; pd.h = {}; pd.on = !!(ph || g); if (!pd.on) return;      // الجوال ياخذ رقمه، والأيادي العادية تكمّل الباقي
+    if (ph) {
+      const c = !G.playing || G.paused ? PH.shift(i) : PH.cur(i); pd.h = c.h;
+      if (!G.playing || G.paused) padNav(pd, i, c.h, n => c.b >> n & 1); else pd.nav = { ok: 1, back: 1, start: 1 };
+      if (PH.opt(i) && G.playing) togglePause(); return;
+    }
     const b = n => g.buttons[n] && g.buttons[n].pressed, ax = g.axes[0] || 0, ay = g.axes[1] || 0;
     const h = {};
     h.left = b(14) || ax < -0.4; h.right = b(15) || ax > 0.4; h.up = b(12) || ay < (wasUp ? -0.35 : -0.6); h.down = b(13) || ay > 0.6;
@@ -147,7 +173,7 @@ function pollPads() {
 }
 
 /* ---------- التنقل بالقوائم باليد أو بالأسهم ---------- */
-const NAV = ['title', 'result', 'pause', 'moves', 'help', 'settings', 'count', 'cup', 'champ'];
+const NAV = ['title', 'result', 'pause', 'moves', 'help', 'settings', 'count', 'cup', 'champ', 'phone'];
 function padNav(pd, i, h, b) {          // اتجاهات مع تكرار لو ضليت ضاغط، و✕ موافق، و○ رجوع
   const n = pd.nav || (pd.nav = {}), now = performance.now();
   for (const d of ['left', 'right', 'up', 'down']) { if (!h[d]) { n[d] = 0; continue; } if (!n[d] || now > n[d]) { n[d] = now + (n[d] ? 110 : 360); menuCmd(d, i); } }
@@ -158,6 +184,7 @@ function menuCmd(cmd, pad) {
   if (!G.ready) return; if (G.intro) { if (cmd === 'ok') skipIntro(); return; }
   if (G.screen === 'title' && !$('pressAny').hidden) { startIntro(); return; }
   if (cmd === 'ok' && performance.now() < G.navLock) return; document.body.classList.add('navon');
+  if (pads[pad].phone && !phoneTurn(pad, cmd)) return;
   if (G.screen === 'select') selKey({ code: CMDKEY[cmd] }); else if (G.screen === 'stage') stageKey({ code: CMDKEY[cmd] }); else if (G.screen === 'side') CUP.sidePad(pad, cmd);
   else if (NAV.includes(G.screen)) {
     if (cmd === 'back') { if (G.screen === 'pause') togglePause(); else if (G.screen === 'title') { const b = navItems().find(b => /back$/.test(b.dataset.act || '')); if (b) b.click(); } else { A.play('back'); goBack(); } }
@@ -245,7 +272,13 @@ document.addEventListener('click', e => {
     case 'cuppriv': CUP.group('private'); break;
     case 'cupgback': CUP.menu(); break;
     case 'cupresume': CUP.resume(); break;
-    case 'single': case 'duo': G.mode = act; startSelect(); break;
+    case 'single': G.mode = act; startSelect(); break;
+    case 'duo': titleMenu('tDuo'); break;
+    case 'duoback': titleMenu('tMode'); break;
+    case 'duoplay': G.mode = 'duo'; startSelect(); break;
+    case 'duophone': PHU.open('duo'); break;
+    case 'cupphone': PHU.open('cup'); break;
+    case 'pausephone': PHU.open('pause'); break;
     case 'training': G.mode = 'training'; startSelect(); break;
     case 'help': buildHelp(); show('help', true); break;
     case 'settings': buildSettings(); show('settings', true); break;
@@ -524,7 +557,8 @@ function buildHelp() {
     <li>القوائم تمشي بيد التحكم أو بالأسهم: ✕ موافق، ○ رجوع.</li>
     <li>Esc أو P إيقاف مؤقت. في التدريب R لإعادة المواقع.</li>
     <li>يد التحكم: ✕ ○ = رفسة، □ = بوكس، △ = سوبر، Options = إيقاف.</li>
-    <li>الجوال: عصا التحكم يسار والأزرار يمين، والأفضل بالعرض.</li>
+    <li><b>ربط الجوال</b>: من «لعب ثنائي» أو «دوري جماعي» اضغط «ربط الجوال»، وامسح الرمز بكاميرا الجوال، ويصير جوالك يد تحكم. لجوالين بس، والضربات مكتوبة على الأزرار.</li>
+    <li>اللعب من الجوال نفسه: عصا التحكم يسار والأزرار يمين، والأفضل بالعرض.</li>
   </ul>`;
 }
 function buildMoves() {
@@ -561,12 +595,12 @@ let last = performance.now(), acc = 0, T = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now; T += dt;
-  pollPads(); CUP.frame(dt);
+  pollPads(); framePhones(dt); CUP.frame(dt);
   if (G.topDirty && !(G.attract && (G.screen === 'title' || G.intro) && !G.playing)) { R2.ctx.clearRect(0, 0, C.W, C.H); G.topDirty = false; }
   if (G.playing && !G.paused && G.match) {
     acc += dt; const m = G.match; let n = 0;
     while (acc >= 1 / 60 && n < 5) {
-      acc -= 1 / 60; n++;
+      acc -= 1 / 60; n++; stepPhones();
       const inputs = [0, 1].map(s => ctlOf(s) ? readInput(s) : null);
       m.step(1 / 60, inputs); handleEvents(m);
     }
@@ -600,6 +634,7 @@ function frame(now) {
 }
 if (A) { /* الصوت جاهز بعد أول لمسة */ }
 const CUP = G.CUP = SH.CupUI({ G, $, A, SHORT, show, titleMenu, startVS, isTouch, KEYMAP, pads, renderSel, startSelect, sel, navFocus, toTitle, quitToMenu });
+const PHU = SH.PhoneUI({ G, $, A, show, titleMenu, startSelect, togglePause, navFocus, uses: i => slotOf(i) !== undefined });
 boot();
 requestAnimationFrame(frame);
 })(window.SH);

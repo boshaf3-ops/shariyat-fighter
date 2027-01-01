@@ -10,7 +10,7 @@
 <title>المعهد فايتر | ALMAHAD FIGHTER</title>
 <meta name="apple-mobile-web-app-title" content="المعهد فايتر">
 <meta name="application-name" content="المعهد فايتر">
-<link rel="stylesheet" href="css/style.css?v=39">
+<link rel="stylesheet" href="css/style.css?v=40">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -28,6 +28,7 @@
     <g fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M150 29.5l4.4 7.4h-8.8z" stroke="#58e08a"/><path d="M146.6 62.6l6.8 6.8m0-6.8l-6.8 6.8" stroke="#8fc3ff"/><rect x="130.4" y="46.4" width="7.2" height="7.2" stroke="#ff9ad5"/><circle cx="166" cy="50" r="4" stroke="#ff7b7b"/></g>
   </symbol>
   <symbol id="pc" viewBox="0 0 200 140"><rect x="38" y="12" width="124" height="84" rx="10" fill="#1c6a31" stroke="#8fe6a6" stroke-width="5"/><rect x="50" y="24" width="100" height="60" rx="4" fill="#04200c"/><circle cx="82" cy="50" r="7" fill="#8fe6a6"/><circle cx="118" cy="50" r="7" fill="#8fe6a6"/><path d="M80 68h40" stroke="#8fe6a6" stroke-width="5" stroke-linecap="round"/><path d="M88 96h24l4 20H84z" fill="#14802d"/><rect x="62" y="114" width="76" height="12" rx="6" fill="#8fe6a6"/></symbol>
+  <symbol id="ph" viewBox="0 0 100 160"><rect x="6" y="4" width="88" height="152" rx="16" fill="#10141a" stroke="currentColor" stroke-width="7"/><rect x="17" y="18" width="66" height="116" rx="4" fill="#0c5222"/><path d="M30 46h10v10h10v10H40v10H30V66H20V56h10z" fill="#fff"/><g fill="none" stroke-width="5"><circle cx="66" cy="52" r="6" stroke="#58e08a"/><circle cx="66" cy="76" r="6" stroke="#8fc3ff"/></g><path d="M32 104h36" stroke="#ffe14d" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="145" r="5" fill="currentColor"/></symbol>
 </defs></svg>
 <div id="wrap">
 <div id="app">
@@ -51,6 +52,7 @@
     <button id="pauseBtn" class="icon" aria-label="إيقاف">⏸</button>
   </div>
   <div id="banner"></div>
+  <div id="phToast"></div>
   <div id="flashOv"></div>
 
   <!-- ===== العنوان ===== -->
@@ -72,6 +74,10 @@
       <button class="big cupbtn" data-act="cup"><img src="img/cup/cup.webp" alt="">دوري<small>كأس مقاتلي المعهد</small></button>
       <div class="row"><button class="sm" data-act="tback">↩ رجوع</button></div>
     </div>
+    <div class="tpanel" id="tDuo" hidden>
+      <div class="two"><button class="big" data-act="duoplay">يد أو كيبورد<small>ابدأ اللعب على طول</small></button><button class="big" data-act="duophone"><svg class="ph" viewBox="0 0 100 160"><use href="#ph"/></svg>ربط الجوال<small>امسح الرمز وجوالك يصير يد</small></button></div>
+      <div class="row"><button class="sm" data-act="duoback">↩ رجوع</button></div>
+    </div>
     <div class="tpanel" id="tCup" hidden>
       <div class="two"><button class="big" data-act="cupsolo">فردي<small>مقاتل واحد لك والباقي كمبيوتر</small></button><button class="big" data-act="cupgroup">جماعي<small>أكثر من لاعب على كأس واحد</small></button></div>
       <button class="big res" data-act="cupresume" id="cupResume" hidden>كمّل الدوري السابق<small></small></button>
@@ -79,7 +85,7 @@
     </div>
     <div class="tpanel" id="tCupG" hidden>
       <div class="two"><button class="big" data-act="cupfull">دوري كامل<small>كل المقاتلين، والباقي كمبيوتر</small></button><button class="big" data-act="cuppriv">دوري خاص<small>بس اللاعبين اللي تختارهم</small></button></div>
-      <div class="row"><button class="sm" data-act="cupgback">↩ رجوع</button></div>
+      <div class="row"><button class="sm" data-act="cupphone"><svg class="ph" viewBox="0 0 100 160"><use href="#ph"/></svg>ربط الجوال</button><button class="sm" data-act="cupgback">↩ رجوع</button></div>
     </div>
   </section>
   <canvas id="cvTop" width="1280" height="720"></canvas>
@@ -105,6 +111,23 @@
     </div>
     <p id="cntTxt"></p>
     <button class="primary" id="cntGo">التالي</button>
+  </section>
+
+  <!-- ===== ربط الجوالات كأيادي تحكم ===== -->
+  <section class="screen" id="s-phone" hidden>
+    <header><h2>ربط الجوال</h2><button class="sm back" data-back>↩ رجوع</button></header>
+    <div class="phbox">
+      <div class="phq"><div id="phQr"></div><p>الرمز: <b id="phCode" dir="ltr"></b></p><button class="sm" id="phRetry" hidden>جرّب مرة ثانية</button></div>
+      <div class="phr">
+        <ol><li>افتح كاميرا الجوال ووجّهها على الرمز</li><li>اضغط الرابط اللي يطلع لك</li><li>لف الجوال بالعرض، وصار يد تحكم</li></ol>
+        <div class="pcards">
+          <div class="pcard red"><svg viewBox="0 0 100 160"><use href="#ph"/></svg><b>اللاعب الأول</b><small></small><button class="sm" hidden>افصله</button></div>
+          <div class="pcard blue"><svg viewBox="0 0 100 160"><use href="#ph"/></svg><b>اللاعب الثاني</b><small></small><button class="sm" hidden>افصله</button></div>
+        </div>
+      </div>
+    </div>
+    <p id="phTxt"></p>
+    <button class="primary" id="phGo"></button>
   </section>
 
   <section class="screen" id="s-cup" hidden>
@@ -152,6 +175,7 @@
       <button data-act="restart"><b>إعادة المباراة</b></button>
       <button data-act="moves"><b>قائمة الحركات</b></button>
       <button data-act="settings"><b>الإعدادات</b></button>
+      <button data-act="pausephone"><b>ربط الجوال</b></button>
       <button data-act="quit"><b>القائمة الرئيسية</b></button>
     </nav>
   </section>
@@ -191,15 +215,16 @@
   </div>
 </div>
 </div>
-<script src="js/bb.js?v=39"></script>
-<script src="js/sfx.js?v=39"></script>
-<script src="js/data.js?v=39"></script>
-<script src="js/engine.js?v=39"></script>
-<script src="js/render.js?v=39"></script>
-<script src="js/power.js?v=39"></script>
-<script src="js/audio.js?v=39"></script>
-<script src="js/cup.js?v=39"></script>
-<script src="js/cupui.js?v=39"></script>
-<script src="js/game.js?v=39"></script>
+<script src="js/bb.js?v=40"></script>
+<script src="js/sfx.js?v=40"></script>
+<script src="js/data.js?v=40"></script>
+<script src="js/engine.js?v=40"></script>
+<script src="js/render.js?v=40"></script>
+<script src="js/power.js?v=40"></script>
+<script src="js/audio.js?v=40"></script>
+<script src="js/cup.js?v=40"></script>
+<script src="js/cupui.js?v=40"></script>
+<script src="js/phone.js?v=40"></script>
+<script src="js/game.js?v=40"></script>
 </body>
 </html>

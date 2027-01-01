@@ -201,7 +201,7 @@ SH.CupUI = function (X) {
     document.querySelectorAll('#s-side .lane').forEach((l, p) => { l.querySelector('.ctl').style.transform = 'translateX(' + side[p] * 392 + 'px)'; l.classList.toggle('set', !!side[p]); l.querySelectorAll('.mv').forEach(b => b.disabled = +b.dataset.d === side[p]); });
     const same = side[0] && side[0] === side[1]; $('sideTxt').textContent = ready() ? 'جاهزين!' : same ? 'كل واحد يختار جهة مختلفة' : 'حرّك يدك لجهة المقاتل اللي تبيه'; $('sideTxt').classList.toggle('bad', !!same); $('sideGo').hidden = !ready();
   }
-  function padInfo() { document.querySelectorAll('#s-side .lane small').forEach((s, p) => { const t = pads[p].on ? '' : isTouch ? (p ? 'وصّل يد تحكم ثانية' : 'اللمس') : p ? 'الكيبورد: ← و →' : 'الكيبورد: A و D'; if (s.textContent !== t) s.textContent = t; }); }
+  function padInfo() { document.querySelectorAll('#s-side .lane small').forEach((s, p) => { const t = pads[p].phone ? 'الجوال' : pads[p].on ? '' : isTouch ? (p ? 'وصّل يد تحكم ثانية' : 'اللمس') : p ? 'الكيبورد: ← و →' : 'الكيبورد: A و D'; if (s.textContent !== t) s.textContent = t; }); }
   function moveSide(p, d) { const v = Math.max(-1, Math.min(1, side[p] + d)); if (v === side[p] || G.screen !== 'side') return; side[p] = v; A.play(v ? 'pair' : 'move'); drawSide(); }
   function sideGo() {
     if (G.screen !== 'side') return; if (!ready()) { A.play('noenergy'); return; } if (busy) return; busy = true; A.play('clash'); $('s-side').classList.add('go');

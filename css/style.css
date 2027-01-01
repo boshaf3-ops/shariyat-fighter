@@ -212,7 +212,7 @@ h2, h3, p { margin: 0; }
 button:focus { outline: none; } .navon button:focus, .navon input:focus { outline: 5px solid #fff; outline-offset: 3px; filter: brightness(1.12); }
 
 /* ---------- الدوري ---------- */
-#tMode .big, #tCup .big, #tCupG .big { padding: 7px 14px; line-height: 1.35; } .two { display: flex; gap: 14px; direction: rtl; } .two .big { width: 292px; } #s-title.burst #tMode, #s-title.burst #tCup, #s-title.burst #tCupG { bottom: 20px; gap: 11px; }
+#tMode .big, #tDuo .big, #tCup .big, #tCupG .big { padding: 7px 14px; line-height: 1.35; } .two { display: flex; gap: 14px; direction: rtl; } .two .big { width: 292px; } #s-title.burst #tMode, #s-title.burst #tDuo, #s-title.burst #tCup, #s-title.burst #tCupG { bottom: 20px; gap: 11px; }
 #tMode .cupbtn, #tCup .res { width: 598px; } .cupbtn { position: relative; } .cupbtn img { position: absolute; right: 60px; top: 50%; height: 88px; transform: translateY(-52%); filter: drop-shadow(0 4px 5px rgba(0,0,0,.45)); }
 .big.res { background: linear-gradient(#22a84c, #0c5222); color: var(--y1); border-color: var(--y2); text-shadow: none; box-shadow: 0 6px 0 #052d12; font-size: 26px; } .big.res small { color: #d6f5dc; }
 svg.gp { display: block; } .red svg.gp { color: #f0262b; } .blue svg.gp { color: #1f78ff; }
@@ -282,3 +282,17 @@ svg.gp { display: block; } .red svg.gp { color: #f0262b; } .blue svg.gp { color:
 #s-champ .menu { position: absolute; bottom: 22px; right: 90px; width: 440px; justify-content: center; } #s-champ .menu button { font-size: 22px; padding: 8px 22px; }
 #s-champ.in #chCup { animation: slam .5s 1s both; } #s-champ.in .cpic { animation: chin .5s 1.35s both; } #s-champ.in .champ small, #s-champ.in .champ h2 { animation: rise .4s 1.7s both; } #s-champ.in .menu { animation: rise .4s 2.6s both; } @keyframes chin { from { transform: scale(.3) rotate(-14deg); opacity: 0; } }
 #cupPicks.solo .pk { display: block; text-align: center; } #cupPicks.solo .pk img { width: 262px; height: auto; image-rendering: auto; filter: drop-shadow(0 0 26px rgba(255,214,60,.4)); } #cupPicks.solo p { font-size: 21px; font-weight: 800; color: #d6f5dc; }
+
+/* ---------- ربط الجوال ---------- */
+svg.ph { width: 20px; height: 32px; vertical-align: -8px; margin-inline-end: 8px; color: #10141a; } .sm svg.ph { width: 15px; height: 24px; vertical-align: -6px; color: var(--y2); }
+.phbox { flex: 1; display: flex; align-items: center; justify-content: center; gap: 56px; }
+.phq { display: flex; flex-direction: column; align-items: center; gap: 8px; } .phq p { font-size: 20px; font-weight: 800; } #phCode { font-family: ui-monospace, monospace; letter-spacing: 4px; color: var(--y1); font-size: 24px; }
+#phQr { width: 340px; height: 340px; padding: 20px; background: #fff; border-radius: 20px; border: 6px solid var(--y2); box-shadow: 0 10px 30px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; } #phQr svg { width: 100%; height: 100%; } #phQr.bad { background: #0a3f1a; color: var(--ink); font-size: 24px; font-weight: 800; text-align: center; line-height: 1.6; }
+.phr { width: 560px; } .phr ol { margin: 0 0 24px; padding: 0 34px 0 0; font-size: 25px; font-weight: 800; line-height: 1.75; } .phr li::marker { color: var(--y1); font-weight: 900; }
+.pcards { display: flex; gap: 18px; } .pcard { flex: 1; height: 196px; border-radius: 18px; border: 4px dashed rgba(255,255,255,.35); background: rgba(2,18,7,.55); display: grid; grid-template: 1fr auto auto auto 1fr / 84px 1fr; column-gap: 8px; align-items: center; padding: 10px 14px; }
+.pcard svg { grid-area: 1 / 1 / 6 / 2; width: 76px; height: 122px; color: #6d7f72; opacity: .6; } .pcard b { grid-area: 2 / 2; font-size: 23px; font-weight: 900; } .pcard small { grid-area: 3 / 2; font-size: 17px; font-weight: 700; color: #cfe9d5; } .pcard .sm { grid-area: 4 / 2; justify-self: start; padding: 2px 14px; font-size: 16px; margin-top: 6px; }
+.pcard.red { --c: #ff3b3b; } .pcard.blue { --c: #2f8bff; } .pcard.on { border: 4px solid var(--c); background: color-mix(in srgb, var(--c) 24%, #04180a); } .pcard.on svg { color: var(--c); opacity: 1; } .pcard.on small { color: #9dff9d; font-weight: 900; }
+.pcard.hit { animation: phHit .3s; } @keyframes phHit { 35% { transform: scale(1.06); box-shadow: 0 0 34px var(--c); } }
+#phTxt { font-size: 20px; font-weight: 700; color: #d6f5dc; margin: 0 0 12px; } #phGo { margin-bottom: 26px; min-width: 260px; } #phGo[hidden] { display: block !important; visibility: hidden; }
+#phToast { position: absolute; top: 14px; left: 50%; transform: translate(-50%, -12px); z-index: 60; padding: 8px 26px; border-radius: 14px; background: #0c5222; border: 3px solid var(--y2); font-size: 22px; font-weight: 800; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap; } #phToast.low { top: auto; bottom: 10px; } #phToast.show { opacity: 1; transform: translate(-50%, 0); } #phToast.bad { background: #7a1414; border-color: #ffb0a0; }
+#pauseMenu { gap: 9px; } #pauseMenu button { padding: 7px; line-height: 1.35; }
